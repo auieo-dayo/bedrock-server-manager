@@ -23,7 +23,7 @@ class bdsAPI {
 
     forceRestart() {
       this.BDSManager.bds.once("close",()=>{
-        bds.restart()
+        this.BDSManager.restart()
       })
       this.BDSManager.forceExit("SIGKILL")
     }

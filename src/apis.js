@@ -101,13 +101,14 @@ class API {
     }
     
     getOnlineList() {
-        /**@type {name:string,xuid:number,joined:number} */
+        /**@type {{name:string,xuid:number,joined:number}[]} */
         const onlinePlayers = this.PlayerStore.getAll()
         return onlinePlayers
     }
 
     /**@param {string} playername  */
     async getPlayerInfo(playername) {
+        if (!playername) throw new Error("PlayerInfo API Validation Error");
         const jobID = this.JobManager.addJob("GetPlayerInfo")
         const json = JSON.stringify({"type":"getplayerinfo",playername,jobID}).replaceAll("\"","'").replaceAll("\\","\\\\'")
         
@@ -147,15 +148,14 @@ class API {
      * 
      * @param {string} playername 
      * @param {number} __limit 
+     * @returns {{time:number,type:number,player:string,message:string,metadata:{reason:string,dimension:string,location:{x:number,y:number,z:number}}}[] | undefined[]}
      */
     getPlayerDeathInfo(playername,__limit=10) {
         const limit = Number(__limit)
         if (!playername || !Number.isSafeInteger(limit) || limit <= -1) throw new Error("PlayerDeathInfo API Validation Error");
-        // time,type,player,message,metadata
-        /**@type {{time:number,type:number,player:string,message:string,metadata:string}[]} */
+
         const res = this.LogManager.db.prepare(`SELECT * FROM events WHERE type = ${LoggerType.events.death} AND player = ? ORDER BY time DESC LIMIT ?`).all(playername,limit)
         const organizedContent = res.map((value)=>{
-            /**@type {{reason:string,dimension:string,location:{x:number,y:number,z:number}}}*/
             const metadata = JSON.parse(value.metadata)
 
             return {...value,metadata}
@@ -165,7 +165,7 @@ class API {
 
     /**
      * 
-     * @param {{block:string[]|undefined,actionType:number[]|undefined,period:{from:number,to:number}|undefined}} filter 
+     * @param {{block:string[]|undefined,actionType:number[]|undefined,player:string[]|undefined,period:{from:number,to:number}|undefined}} filter 
      * @param {number} __limit
      */
     getBlockEventLog(filter={},__limit=150) {
@@ -181,19 +181,40 @@ class API {
         filter.block?.forEach((value,i,arr)=>{
             // 最初かつ2種以上あるなら
             if (i === 0 && arr.length >= 2) {
-                conditions.push(`(typeid = ? OR`)
+                conditions.push(`(typeid = ? COLLATE NOCASE OR`)
             }
             // 最初でも最後でもないかつ2種以上あるなら
             else if (i !== 0 && arr.length-1 !== i && arr.length >= 2) {
-                conditions.push("typeid = ? OR")
+                conditions.push("typeid = ? COLLATE NOCASE OR")
             }
             // 最後かつ2種以上あるなら
             else if (arr.length-1 === i && arr.length >= 2) {
-                conditions.push("typeid = ? )")
+                conditions.push("typeid = ? COLLATE NOCASE )")
             }
             // それ以外なら
             else {
-                conditions.push("typeid = ?")
+                conditions.push("typeid = ? COLLATE NOCASE")
+            }
+            params.push(value)
+        })
+
+        // プレイヤーフィルター
+        filter.player?.forEach((value,i,arr)=>{
+            // 最初かつ2種以上あるなら
+            if (i === 0 && arr.length >= 2) {
+                conditions.push(`(player = ? COLLATE NOCASE OR`)
+            }
+            // 最初でも最後でもないかつ2種以上あるなら
+            else if (i !== 0 && arr.length-1 !== i && arr.length >= 2) {
+                conditions.push("player = ? COLLATE NOCASE OR")
+            }
+            // 最後かつ2種以上あるなら
+            else if (arr.length-1 === i && arr.length >= 2) {
+                conditions.push("player = ? COLLATE NOCASE )")
+            }
+            // それ以外なら
+            else {
+                conditions.push("player = ? COLLATE NOCASE")
             }
             params.push(value)
         })
@@ -257,7 +278,7 @@ class API {
         const uptime = process.uptime()
 
         return {
-            BDSManagerver:this.BDSManager.BDSManagerver,
+            BDSVer:this.BDSManager.BDSver,
             BSMVer:this.BSMVer,
             cpu: {percent:cpu,cpumodel},
             memory: {free:memFree,total:memTotal,percent:memPer},

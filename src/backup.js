@@ -382,7 +382,7 @@ class Backup {
 
         const jobid = this.JobManager.addJob("BackupExport")
         this.__exportBackup(jobid,date)
-        return jobid
+        return {jobID:jobid}
     }
 
     async __exportBackup(jobid,date) {

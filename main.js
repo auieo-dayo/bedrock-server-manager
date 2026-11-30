@@ -27,6 +27,7 @@ import betaApi from "./src/enableBetaApi.js"
 import jobmanager from "./src/jobManagaer.js";
 import fetchbds from "./src/fetchBDS.js";
 import serverUdpPorts from "./src/sup-parse.js"
+import BsmAPI from "./src/apis.js"
 
 // project-root
 
@@ -35,9 +36,14 @@ const root = import.meta.dirname
 // JobManager
 const JobManager = new jobmanager()
 
-// BDS Online Players
+// BDS PlayerStore
 
 const onlinePlayer = new playerstore()
+
+// BDS BanManager
+const bm = new BanManager(root);
+
+
 
 
 // BDS Paths
@@ -51,6 +57,10 @@ const BDS_file =
 
 let worldname = process.env["level-name"]
 let servername = process.env["server-name"]
+
+// BackupManager
+const backup_path = path.join(root,"backup",servername,worldname)
+const backup = new Backup(root,BDS_path,backup_path,worldname,JobManager,config)
 
 // time
 
@@ -155,7 +165,6 @@ import basicAuth from "express-basic-auth"
 
 const PORT = config.webUi.port;
 
-import { getCpuUsage } from "./src/cpuusage.js"
 import rateLimit from "express-rate-limit";
 
 app.set('trust proxy', config.webUi.trustProxy);
@@ -256,237 +265,7 @@ app.post('/api/bds/send',async (req,res,next)=>{
   }
 })
 
-// ここから普通にダッシュボードとかのAPI
 
-// lateLimit
-const limit = rateLimit({
-  windowMs: 60 * 1000, // 1分
-  max: 200, // 最大200リクエスト
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-app.use('/',limit)
-
-//  Basic
-if (config.webUi.basicAuth.enable) {
-  app.use('/', basicAuth({
-    users: { [config.webUi.basicAuth.username ?? "admin"] : config.webUi.basicAuth.password ?? "admin" },
-    challenge: true,           // 認証ダイアログを出す
-    realm: 'BSM-DashBoard-Login'         // ダイアログに表示される領域名
-  }));
-} else console.log(chalk.bgGreen("[WEB] DISABLED BASICAUTH"))
-
-app.get('/api/getwstoken',(req,res,next)=>{
-  try {
-    const token = wst.gettoken()
-    return res.type("json").send(JSON.stringify({token},null,2)) 
-  }catch(err) {
-    next(err)
-  }
-})
-
-
-
-
-
-
-
-app.get('/api/getlog', async (req, res, next) => {
-  try {
-    const {l} = req.query
-    let limit = Number(l)
-    if (Number.isNaN(limit)) limit=300
-    if (limit <= 0 || limit > 1000) limit = 1000
-    const prepare = logm.db.prepare(`SELECT * FROM events ORDER BY time DESC LIMIT ?`)
-    const content = prepare.all(Number(limit))
-    
-    const types = Object.keys(Logger.Types.events)
-
-    const logs = content.map((value)=>{
-      const type = types[value.type]
-
-      const metadata = JSON.parse(value.metadata)
-
-      const json = {
-        type,
-        data: value.message,
-        time: value.time
-      }
-      // BDSはデフォでいいからスキップ
-      if (type == "chat") {
-        json.player = value.player
-        json.message = metadata.message
-        json.source = metadata.isdiscord ? "Discord" : "Minecraft";
-      }
-      if (type == "PlayerJoin" || type == "PlayerLeave") {
-        json.data = value.player
-      }
-      // cmdもデフォ
-      if (type == "death") {
-        json.player = value.player
-        json.reason = metadata.reason
-        json.location = metadata.location,
-        json.dimension = metadata.dimension
-      }
-      // serverもスキップ
-      return json 
-    })
-    logs.sort((a,b)=>a.time - b.time)
-    res.type("json").send(JSON.stringify(logs,null,2))
-  }catch (err) {
-    next(err)
-  }
-  
-});
-
-async function getinfo() {
-    const cpu = await getCpuUsage(100)
-    return {
-      "BDS": {
-        "servername":`${process.env["server-name"]}`,
-        "levelname":`${process.env["level-name"]}`,
-        "gamemode": `${process.env["gamemode"]}`,
-        "difficulty":`${process.env["difficulty"]}`,
-        "player": {
-          "max": Number(process.env["max-players"]),
-          "now": onlinePlayer.getAll().length
-        },
-        "port": {
-          "type": process.env["transport"],
-          "server-udp-ports": process.env["server-udp-ports"],
-          "server-port": process.env["server-port"],
-          "server-portv6": process.env["server-portv6"]
-        },
-        "version": bds.BDSver
-      },
-    "server": {
-      "mem": {
-        "free": os.freemem()/1073741824,
-        "total": os.totalmem()/1073741824,
-        "par": 100-((os.freemem() / os.totalmem()) * 100),
-        "per": 100-((os.freemem() / os.totalmem()) * 100)
-      },
-      "cpu": {
-        "par": cpu,
-        "per": cpu
-      },
-      BSMVer
-    }
-    }
-}
-
-
-app.get('/api/dashboard',async(req,res,next)=>{
-  try {
-    const info = await getinfo()
-    const onlines = onlinePlayer.getAll()
-    const blist = await backup.getlist("",false)
-    res.type("json").send({info,onlines,backups:blist.data})
-  }catch(e){
-    next(e)
-  }
-})
-
-// BlockEvents
-app.get('/api/blockevents',async(req,res,next)=>{
-  try {
-    const {actiontype,player,block,minutes} = req.query
-    const conditions = []
-    const params = []
-    if (actiontype) {
-        conditions.push("actiontype=?")
-        const type = actiontype === "place" ? Logger.Types.blockevents.actiontype.PlaceBlock :
-         actiontype === "break" ? Logger.Types.blockevents.actiontype.BreakBlock :
-         actiontype === "explode" ? Logger.Types.blockevents.actiontype.ExplodeBlock: Logger.Types.blockevents.actiontype.BreakBlock;
-        params.push(type)
-    }
-    if (player) {
-        conditions.push("player=?")
-        params.push(player)
-    }
-    if (block) {
-        conditions.push("typeid=?")
-        params.push(block)
-    }
-    if (minutes) {
-        conditions.push("time >= ?")
-        params.push(Date.now() - (minutes * 60 * 1000))
-    }
-    const sql = `SELECT * FROM blockevents ${conditions.length ? `WHERE ${conditions.join(" AND ")}`:""} ORDER BY time DESC LIMIT 50`
-    const data = logm.db.prepare(sql).all(...params)
-    const json = data.map((v)=>{return {
-      time: new Date(v.time).getTime(),
-      action: v.actiontype,
-      dimension: v.dimension,
-      location: {x:v.x,y:v.y,z:v.z},
-      block: v.typeid,
-      player: v.player
-    }})
-    res.type("json").send(JSON.stringify(json,null,2))
-  } catch(e) {next(e)}
-})
-
-app.get('/api/nowonline', (req, res) => {
-  res.type("json").send(JSON.stringify(onlinePlayer.getAll(),null,2))
-});
-
-app.get('/api/info', async (req, res, next) => {
-  try {
-    res.type("json").send(JSON.stringify(await getinfo(),null,2))
-
-  } catch(err) {
-    next(err);
-  }
-});
-
-app.get('/api/backuplist', async(req, res, next) => {
-  try {
-    const blist = await backup.getlist("",false)
-    res.type("json").send(JSON.stringify(blist.data,null,2))
-  }catch(err) {
-    next(err)
-  }
-});
-
-app.get("/temp/ExportBackup/:file",async(req,res,next)=>{
-  try {
-    if (!req.params.file) return res.sendStatus(400);
-    const jobs = [...JobManager.jobs.values()]
-    const job = jobs.find((v)=>(v.jobType==="BackupExport"&&v.result.path === `/temp/ExportBackup/${req.params.file}`))
-    if (!job) return res.sendStatus(400);
-    const p = path.join(root,"temp","BackupExport",req.params.file)
-    if (!await fs.exists(p)) return res.sendStatus(400);
-
-    res.sendFile(p)
-
-  }catch(e){next(e)}
-})
-app.get("/api/jobs/:jobid",(req,res,next)=>{
-  try {
-    const jobid = req.params.jobid
-    const job = JobManager.getJob(jobid)
-    return res.send(job)
-  }catch(e){next(e)}
-})
-app.post("/api/backup/export",async(req,res,next)=>{
-  try {
-    const body = req.body
-    if (!body.target) return res.sendStatus(400);
-    const jobid = await backup.exportBackup(body.target)
-    return res.send({jobid})
-  }catch(e){next(e)}
-})
-
-app.use(express.static(path.join(root,"www")))
-
-app.use((err, req, res,next) => {
-  console.error(chalk.red('[WEB ERROR]'), err);
-  if (res.headersSent) return next(err);
-    res.status(500).json({
-      error: 'internal_error',
-      message: err.message
-    });
-});
 
 
 // Websocket Server
@@ -528,21 +307,460 @@ ws.on('message', (message) => {
       if (msg.type == "cmd") {
         bds.sendCommand(`${String(msg.data)}`)
       }
-      if (msg.type == "servercmd") {
-        if (msg.data == "playerlist") {
-          ws.send(JSON.stringify({"type":"server","datatype":"playerlist","data":onlinePlayer.getAll()}))
-        } else if (msg.data == "backup") {
-          ws.send(JSON.stringify({"type":"server","datatype":"str","data":"BackupStarted"}));
-          (async()=>{
-            const list = await backup.waitForPreparationsComplete(bds)
-            await backup.backup(list,false,true,onlinePlayer,bds)
-          })()
-        }
-      }
     } catch(e) {
       console.error(chalk.red(e.message))
     }
   });
+});
+
+// 一瞬BDS
+/**
+ * @type {BDS}
+ */
+let bds = new BDS(BDS_path,BDS_file,logm,wss,false); 
+
+
+// またWebServer
+// ここから普通にダッシュボードとかのAPI
+
+const BSMAPI = new BsmAPI(logm,onlinePlayer,JobManager,bds,bm,backup,BSMVer,config,fetchBDS,{syncEnv,setModuleConfig,addon_copy}) 
+
+// lateLimit
+const limit = rateLimit({
+  windowMs: 60 * 1000, // 1分
+  max: 200, // 最大200リクエスト
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/',limit)
+
+//  Basic
+if (config.webUi.basicAuth.enable) {
+  app.use('/', basicAuth({
+    users: { [config.webUi.basicAuth.username ?? "admin"] : config.webUi.basicAuth.password ?? "admin" },
+    challenge: true,           // 認証ダイアログを出す
+    realm: 'BSM-DashBoard-Login'         // ダイアログに表示される領域名
+  }));
+} else console.log(chalk.bgGreen("[WEB] DISABLED BASICAUTH"))
+
+app.get('/api/getwstoken',(req,res,next)=>{
+  try {
+    const token = wst.gettoken()
+    return res.type("json").send(JSON.stringify({token},null,2)) 
+  }catch(err) {
+    next(err)
+  }
+})
+
+const apisRouter = express.Router();
+
+// ログ
+apisRouter.get('/logs',(req,res,next)=>{
+  try {
+    let limit = req.query.limit
+    if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 2000) limit = 250 
+    const logs = BSMAPI.getLog(limit);
+    res.type("application/json").send(logs)
+  }catch(e) {
+    next(e);
+  }
+})
+
+// オンラインリスト
+apisRouter.get('/onlinelist',(req,res,next)=>{
+  try {
+    const onlineList = BSMAPI.getOnlineList()
+    res.type("application/json").send(onlineList)
+  } catch(e) {
+    next(e);
+  }
+})
+
+// プレイヤー詳細情報取得
+apisRouter.get('/player/:playername/info',async(req,res,next)=>{
+  try {
+    const playername = req.params.playername
+
+    const playerInfo = await BSMAPI.getPlayerInfo(playername)
+    // プレイヤーがいないなら404を返す
+    if (playerInfo.iserr) {
+      return res.status(404).send("Player is not found.")
+    }
+
+    res.type("application/json").status(200).send(playerInfo)
+  } catch(e) {
+    if (e.message === "Get PlayerInfo Timeout.") {
+      res.status(504).send("BDS Timeout Error.")
+    } else if (e.message === "PlayerInfo API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// 死亡ログ
+apisRouter.get('/player/:playername/deaths',(req,res,next)=>{
+  try {
+    const playername = req.params.playername
+
+    let limit = req.query.limit
+    if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 500) limit = 10
+
+    const deathInfo = BSMAPI.getPlayerDeathInfo(playername,limit)
+
+    if (!deathInfo[0]) {
+      return res.status(404).send("Player death log is not found.")
+    }
+    
+    res.type("application/json").send(deathInfo)
+
+  } catch(e) {
+    if (e.message === "LastLogoutInfo API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// ログアウトログ
+apisRouter.get('/player/:playername/lastlogout',(req,res,next)=>{
+  try {
+    const playername = req.params.playername
+
+    const lastLogout = BSMAPI.getLastLogoutInfo(playername)
+
+    if (!lastLogout.success) {
+      return res.status(404).send("Player logout log is not found.")
+    }
+    res.type("application/json").send(lastLogout)
+    
+  } catch(e) {
+    if (e.message === "LastLogoutInfo API Validation Error") {
+      res.status(400).send("Validation Error")
+    }
+    next(e);
+  }
+})
+
+// BAN系だけど流れ的にAPIの方
+apisRouter.get('/player/:playername/isbanned',(req,res,next)=>{
+  try {
+    const playername = req.params.playername
+    // プレイヤー名が空の場合に処理せず返す
+    if (!playername) {
+      return res.status(404).send("Player is not found.");
+    }
+
+    const isBanned = BSMAPI.ban.isBanned(playername)
+
+    res.type("application/json").send(isBanned)
+  }catch(e){
+    if (e.message === "IsBanned API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// BAN系
+const banRouter = express.Router()
+
+// BAN
+banRouter.post('/ban',(req,res,next)=>{
+  try {
+    const {playername,reason,expiredtime,author} = req.body
+
+    BSMAPI.ban.ban(playername,reason,{isdisocrd:false,author},expiredtime)
+
+    res.type("application/json").send({success:true})
+
+  } catch(e) {
+    if (e.message === "BAN API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// BanList
+banRouter.get('/list',(req,res,next)=>{
+  try {
+    const list = BSMAPI.ban.list()
+    res.type("application/json").send(list)
+  }catch(e) {
+    next(e)
+  }
+})
+
+// Pardon
+banRouter.post('/pardon',(req,res,next)=>{
+  try {
+    const playername = req.body.playername
+    const pardonResponse = BSMAPI.ban.pardon(playername)
+    res.type("application/json").send(pardonResponse)
+  }catch(e) {
+    if (e.message === "Pardon API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+apisRouter.use("/ban",banRouter)
+
+// バックアップ系
+const backupRouter = express.Router()
+
+// Backup
+backupRouter.post('/backup',(req,res,next)=>{
+  try {
+    let isFull = req.body.fullbackup
+    if (typeof isFull !== "boolean") isFull = false;
+    const {jobID} = BSMAPI.backup.backup(isFull)
+    res.type("application/json").status(202).send({jobID})
+  }catch(e) {
+    next(e)
+  }
+})
+
+// Restore
+backupRouter.post('/restore',(req,res,next)=>{
+  try {
+    const target = req.body.target
+    const {jobID} = BSMAPI.backup.restore(target)
+    res.type("application/json").status(202).send({jobID})
+  } catch(e) {
+    if (e.message === "BackupRestore API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// Export
+backupRouter.post('/export',(req,res,next)=>{
+  try {
+    const target = req.body.target
+    const exportRes = BSMAPI.backup.export(target)
+    res.type("application/json").status(202).send({jobID:exportRes.jobID})
+  }catch(e) {
+    if (e.message === "BackupExport API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// List
+backupRouter.get('/list',async(req,res,next)=>{
+  try {
+    let isInculudeAllBackups = false
+    if (req.query.includeAllBackups) isInculudeAllBackups = true;
+    const list = await BSMAPI.backup.list(isInculudeAllBackups)
+    res.type("application/json").send(list)
+  }catch(e) {
+    if (e.message === "BackupExport API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+apisRouter.use("/backup",backupRouter)
+
+// ブロックイベント
+apisRouter.get('/blockevents',(req,res,next)=>{
+  try {
+    let limit = req.query.limit
+    if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 3000) limit = 500
+    
+    // ?period[from]=<UNIXTimeStamp>&period[to]=<UNIXTimeStamp>
+    // ?block=minecraft:stone&block:minecraft:dirt
+    // ?actiontype=0&actiontype=1
+    const filter = {
+      block:[],
+      actiontype:[],
+      period: {from:null,to:null},
+      player:[]
+    }
+    // periodのfromとtoを軽く確認してから入れる
+    if (typeof req.query.period?.from === "string" &&
+       typeof req.query.period?.to === "string" &&
+       req.query.period?.from.trim() !== "" &&
+       req.query.period?.to.trim() !== "" &&
+       Number.isSafeInteger(Number(req.query.period?.from)) &&
+       Number.isSafeInteger(Number(req.query.period?.to)) ) {
+        filter.period.from = Number(req.query.period.from)
+        filter.period.to = Number(req.query.period.to)
+    }
+    // block
+    if (Array.isArray(req.query.block)) {
+      filter.block = req.query.block.filter((v)=>typeof v === "string")
+    } else if (typeof req.query.block === "string") {
+      filter.block.push(req.query.block)
+    }
+    // player
+    if (Array.isArray(req.query.player)) {
+      filter.player = req.query.player.filter((v)=>typeof v === "string")
+    } else if (typeof req.query.player === "string") {
+      filter.player.push(req.query.player)
+    }
+    // actiontype
+    [req.query.actiontype].flat().forEach((v) => {
+      if (
+        (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) &&
+        Number.isSafeInteger(Number(v))
+      ) {
+        filter.actiontype.push(Number(v));
+      }
+    });
+
+    const blockevents = BSMAPI.getBlockEventLog(filter,limit)
+    res.type("application/json").send(blockevents)
+  }catch(e) {
+    if (e.message === "BlockEvent API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// デバッグ系処理
+const debugRouter = express.Router()
+
+// WalCheckPoint
+debugRouter.post("/walcheckpoint",(req,res,next)=>{
+  try {
+    // "PASSIVE" | "RESTART" | "TRUNCATE" | undefined
+    const checkpointRes = BSMAPI.db.WALCheckPoint(req.body?.mode)
+    res.type("application/json").send(checkpointRes)
+  } catch(e) {
+    if (e.message === "DB WALCheckPoint API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+// ServerForceRestat
+const forceRestartToken = new Map()
+debugRouter.post('/server/forcerestart',(req,res,next)=>{
+  try {
+    const token = v4()
+    const expired = Date.now()+1000*60*5
+    forceRestartToken.set(token,expired)
+    res.type("application/json").send({token,message:"Reply to /api/server/forcerestart/confim",expired})
+  }catch(e) {
+    next(e)
+  }
+})
+// ServerRestat Comfim
+debugRouter.post('/server/forcerestart/confim',(req,res,next)=>{
+  try {
+    const token = req.body.token
+    if (!token) return res.status(400).send("Validation Error");
+
+    const info = forceRestartToken.get(token)
+    if (!info || Date.now() > info?.expired) return res.sendStatus(401);
+    forceRestartToken.delete(token)
+    
+    BSMAPI.BDS.forceRestart()
+
+    res.type("application/json").send({message:"success"})
+    
+
+  }catch(e) {
+    next(e)
+  }
+})
+
+// CheckUpdate
+debugRouter.get('/server/checkupdate',async(req,res,next)=>{
+  try {
+    const updateInfo = await BSMAPI.BDS.CheckUpdate()
+    res.type("application/json").send(updateInfo)
+  }catch(e) {
+    next(e)
+  }
+})
+
+// BDS Update
+const BDSUpdateToken = new Map()
+debugRouter.post('/server/update',(req,res,next)=>{
+  try {
+    const token = v4()
+    const expired = Date.now()+1000*60*5
+    BDSUpdateToken.set(token,expired)
+    res.type("application/json").send({token,message:"Reply to /api/debug/server/update/confim",expired})
+  }catch(e) {
+    next(e)
+  }
+})
+
+// BDS Update Confim
+debugRouter.post('/server/update/confim',async(req,res,next)=>{
+  try {
+    const token = req.body.token
+    if (!token) return res.status(400).send("Validation Error");
+
+    const info = BDSUpdateToken.get(token)
+    if (!info || Date.now() > info?.expired) return res.sendStatus(401);
+    BDSUpdateToken.delete(token)
+    
+    const { jobID } = BSMAPI.BDS.update()
+
+    res.type("application/json").status(202).send({jobID})
+    
+
+  }catch(e) {
+    next(e)
+  }
+})
+
+// DebugInfo
+debugRouter.get('/info',async(req,res,next)=>{
+  try {
+    const info = await BSMAPI.getInfo()
+    const DBsize = await BSMAPI.db.getSize()
+    const lastDBUpdate = BSMAPI.db.getLastUpdate()
+    const DBRecodeCount = BSMAPI.db.getRecordCount()
+    
+
+    const result = {...info,database:{size:DBsize,lastUpdate:lastDBUpdate,recodeCount:DBRecodeCount},backup:latestbackup}
+    res.type("application/json").status(200).send(result)
+    
+  }catch(e) {
+    next(e)
+  }
+})
+
+apisRouter.use("/debug",debugRouter)
+
+app.use("/api",apisRouter)
+
+
+
+app.get("/temp/ExportBackup/:file",async(req,res,next)=>{
+  try {
+    if (!req.params.file) return res.sendStatus(400);
+    const jobs = [...JobManager.jobs.values()]
+    const job = jobs.find((v)=>(v.jobType==="BackupExport"&&v.result.path === `/temp/ExportBackup/${req.params.file}`))
+    if (!job) return res.sendStatus(400);
+    const p = path.join(root,"temp","BackupExport",req.params.file)
+    if (!await fs.exists(p)) return res.sendStatus(400);
+
+    res.sendFile(p)
+
+  }catch(e){next(e)}
+})
+app.get("/api/jobs/:jobid",(req,res,next)=>{
+  try {
+    const jobid = req.params.jobid
+    const job = JobManager.getJob(jobid)
+    return res.send(job)
+  }catch(e){next(e)}
+})
+
+
+app.use(express.static(path.join(root,"www")))
+
+app.use((err, req, res,next) => {
+  console.error(chalk.red('[WEB ERROR]'), err);
+  if (res.headersSent) return next(err);
+    res.status(500).json({
+      error: 'internal_error',
+      message: err.message
+    });
 });
 
 
@@ -565,8 +783,11 @@ function WSbroadcast(json) {
 
 // JobBroadCast
 
-JobManager.on("endJob",(jobid,isfailed)=>{
-  WSbroadcast({type:"endJob",jobid,isfailed})
+JobManager.on("endJob",(jobid,isfailed,result)=>{
+  WSbroadcast({type:"endJob",jobid,isfailed,result})
+})
+JobManager.on("middleJob",(jobid,isfailed,__result,message)=>{
+  WSbroadcast({type:"middleJob",jobid,isfailed,message})
 })
 
 // Discord
@@ -637,42 +858,6 @@ async function DeathtoDis(name,data) {
   await channels.chat.send({ embeds: [embed] });
 }
 
-async function PlayerinfotoDis(json) {
-  if (!client.isReady()) return
-  if (!channels.admin) return
-  if (!config.Discord.notifications.toAdmin.playerInfo.enabled) return
-
-  const {playername,iserr,data} = json
-
-  const embed = new discord.EmbedBuilder()
-    .setTimestamp(new Date())
-
-  if (iserr) {
-    embed.setTitle(`[${playername}]が見つかりませんでした`)
-      const res = logm.db.prepare(`SELECT * FROM events WHERE type = ${Logger.Types.events.PlayerLeave} AND player = ? ORDER BY time DESC LIMIT 1`).get(playername)
-      
-      if (res) {
-        const date = new Date(res.time)
-        const metadata = JSON.parse(res.metadata)
-        const dateja = `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, "0")}時${String(date.getMinutes()).padStart(2, "0")}分${String(date.getSeconds()).padStart(2, "0")}秒`
-        embed.setDescription(`[${playername}]の最終ログアウト情報\nログアウト場所:${metadata.location.x.toFixed(0)} ${metadata.location.y.toFixed(0)} ${metadata.location.z.toFixed(0)}\nログアウト時刻:${dateja}`)
-      }  else {
-        embed.setDescription(`[${playername}]の最終ログアウト情報が見つかりませんでした。`)
-      }
-    
-    embed.setColor(0xed0000)
-  } else {
-    embed.setTitle(`[${playername}]の基本情報`)
-    const dim = `Dimension: \`${data.dimension}\``
-    const location = `Location: \`${data.location.x.toFixed(0)} ${data.location.y.toFixed(0)} ${data.location.z.toFixed(0)}\``
-    const hp = `HP: \`${data.hp.now}/${data.hp.max}\``
-    const gm = `GameMode: \`${data.gamemode}\``
-    const mainhand = `MainHandItem: \`${data.mainhand}\``
-    embed.setDescription(`${dim}\n${location}\n${hp}\n${gm}\n${mainhand}`)
-    embed.setColor(0xabd656)
-  }
-  await channels.admin.send({ embeds: [embed] });
-}
 
 const parseMessageFromMC = (msg="")=>msg.replaceAll("<@","<@ ")
   .replaceAll("<&","<& ")
@@ -1153,10 +1338,7 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
 
 // Backup
 
-const backup_path = path.join(root,"backup",servername,worldname)
 
-
-const backup = new Backup(root,BDS_path,backup_path,worldname,JobManager,config)
 
 const latestbackup = {isfull:false,time:0}
 backup.on("start",(isfull)=>{
@@ -1261,7 +1443,6 @@ try {
 
 
 
-const bm = new BanManager(root);
 
 // 起動する前にワールドチェック
 
@@ -1299,11 +1480,6 @@ const BetaApiEnable = {
   }
 }
 
-// BDS Run
-/**
- * @type {BDS}
- */
-let bds = new BDS(BDS_path,BDS_file,logm,wss,false);
 
 
 

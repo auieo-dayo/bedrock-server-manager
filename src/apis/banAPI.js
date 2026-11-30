@@ -22,11 +22,14 @@ class BanAPI {
      * @param {string} playername 
      * @param {string|undefined} reason 
      * @param {{isdisocrd:boolean,author:string}} author 
-     * @param {number|undefined} expiredtime 解除までの時間(h) 
+     * @param {number|undefined} __expiredtime 期限(UNIXタイムスタンプ) 
      */
     ban(playername,reason,author,__expiredtime) {
-        if (!playername || !author) throw new Error("BAN API Validation Error");
-        const expiredtime = Date.now()+__expiredtime*60*60*1000
+        if (!playername || typeof author.isdisocrd !== "boolean" || !author.author) throw new Error("BAN API Validation Error");
+        let expiredtime = null;
+        if (typeof __expiredtime === "number" && Number.isSafeInteger(__expiredtime) && __expiredtime > 0) {
+            expiredtime = __expiredtime
+        }
         this.BanManager.ban(playername,reason,author,expiredtime)
 
         if (this.PlayerStore.players.has(playername)) {
@@ -44,7 +47,7 @@ class BanAPI {
     }
     /**@param {string} playername  */
     isBanned(playername) {
-        if (!playername) throw new Error("ISBANNED API Validation Error");
+        if (!playername) throw new Error("IsBanned API Validation Error");
         /**@type {{gamertag:string,reason:string,author:{isdisocrd:boolean,author:string},time:number,expiredtime:number} | undefined} */
         const banInfo = this.BanManager.getinfo(playername)
         const result = {...banInfo,banned:false,playername}
@@ -61,7 +64,7 @@ class BanAPI {
 
     /**@param {string} playername  */
     pardon(playername) {
-        if (!playername) throw new Error("PARDON API Validation Error");
+        if (!playername) throw new Error("Pardon API Validation Error");
 
         const result = this.BanManager.pardon(playername)
         result.success = result.delete

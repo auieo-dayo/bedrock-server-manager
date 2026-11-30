@@ -24,8 +24,8 @@ class dbAPI {
         const result = {}
         const tables = this.LogManager.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';").all()
         for (const table of tables) {
-            const count = this.LogManager.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()
-            result[table] = count.count
+            const count = this.LogManager.db.prepare(`SELECT COUNT(*) AS count FROM ${table.name}`).get()
+            result[table.name] = count.count
         }
         return result
     }

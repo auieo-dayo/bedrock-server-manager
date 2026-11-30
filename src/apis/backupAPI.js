@@ -41,25 +41,56 @@ class BackupAPI {
         return {jobID}
     }
 
+    /**
+     * 
+     * @param {number} target 
+     */
     export(target) {
         if (!target) throw new Error("BackupExport API Validation Error");
         const res = this.BackupManager.exportBackup(target)
         return res
     }
-
+    
+    /**
+     * 
+     * @param {number} target 
+     */
     restore(target) {
-        if (!target) throw new Error("BackupExport API Validation Error");
+        if (!target) throw new Error("BackupRestore API Validation Error");
         const jobID = this.JobManager.addJob("Restore");
         
         (async()=>{
             try {
+                
+                await new Promise((resolve,reject)=>{
+
+                    const id = setTimeout(()=>{
+                        this.BDSManager.off("close", onClose);
+                        reject(new Error("BDS Exiting Timeout"));
+                    },1000*60)
+
+                    const onClose = () => {
+                        clearTimeout(id);
+                        this.BDSManager.off("close", onClose);
+                        resolve();
+                    };
+                    this.BDSManager.on("close", onClose);
+                    this.JobManager.middleJob(jobID,false,"Exiting BDS...")
+                    this.BDSManager.exit();
+                })
+
+                this.JobManager.middleJob(jobID,false,"Restoring...")
                 const result = await this.BackupManager.restore(target)
-                this.JobManager.endJob(jobID,false,result)
+                this.JobManager.middleJob(jobID,false,"Starting BDS...")
+                this.BDSManager.restart()
+
+                this.JobManager.endJob(jobID,false,result,"End of Restore")
+
             } catch(e) {
                 this.JobManager.endJob(jobID,true,e)
             }
         })()
-        return jobID
+        return {jobID}
     }
 
     async list(isInculudeAllBackups=false) {

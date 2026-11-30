@@ -39,7 +39,7 @@ class bdsAPI {
         return result
     }
 
-    async update() {
+    update() {
         const jobID = this.JobManager.addJob("Update");
 
         (async()=>{
@@ -80,7 +80,7 @@ class bdsAPI {
                 this.JobManager.endJob(jobID,true,e)
             }
         })()
-        return jobID
+        return {jobID}
     }
     
 }

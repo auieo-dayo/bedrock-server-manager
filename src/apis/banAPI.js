@@ -21,11 +21,11 @@ class BanAPI {
      * 
      * @param {string} playername 
      * @param {string|undefined} reason 
-     * @param {{isdisocrd:boolean,author:string}} author 
+     * @param {{isdiscord:boolean,author:string}} author 
      * @param {number|undefined} __expiredtime 期限(UNIXタイムスタンプ) 
      */
     ban(playername,reason,author,__expiredtime) {
-        if (!playername || typeof author.isdisocrd !== "boolean" || !author.author) throw new Error("BAN API Validation Error");
+        if (!playername || typeof author.isdiscord !== "boolean" || !author.author) throw new Error("BAN API Validation Error");
         let expiredtime = null;
         if (typeof __expiredtime === "number" && Number.isSafeInteger(__expiredtime) && __expiredtime > 0) {
             expiredtime = __expiredtime
@@ -48,7 +48,7 @@ class BanAPI {
     /**@param {string} playername  */
     isBanned(playername) {
         if (!playername) throw new Error("IsBanned API Validation Error");
-        /**@type {{gamertag:string,reason:string,author:{isdisocrd:boolean,author:string},time:number,expiredtime:number} | undefined} */
+        /**@type {{gamertag:string,reason:string,author:{isdiscord:boolean,author:string},time:number,expiredtime:number} | undefined} */
         const banInfo = this.BanManager.getinfo(playername)
         const result = {...banInfo,banned:false,playername}
         if (!banInfo) return result;
@@ -57,7 +57,7 @@ class BanAPI {
     }
 
     list() {
-        /**@type {{gamertag:string,reason:string,author:{isdisocrd:boolean,author:string},time:number,expiredtime:number}[]} */
+        /**@type {{gamertag:string,reason:string,author:{isdiscord:boolean,author:string},time:number,expiredtime:number}[]} */
         const banList = this.BanManager.allbanlist()
         return banList 
     }

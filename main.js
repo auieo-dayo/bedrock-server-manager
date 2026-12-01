@@ -357,7 +357,7 @@ const apisRouter = express.Router();
 // ログ
 apisRouter.get('/logs',(req,res,next)=>{
   try {
-    let limit = req.query.limit
+    let limit = Number(req.query.limit)
     if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 2000) limit = 250 
     const logs = BSMAPI.getLog(limit);
     res.type("application/json").send(logs)
@@ -402,7 +402,7 @@ apisRouter.get('/player/:playername/deaths',(req,res,next)=>{
   try {
     const playername = req.params.playername
 
-    let limit = req.query.limit
+    let limit = Number(req.query.limit)
     if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 500) limit = 10
 
     const deathInfo = BSMAPI.getPlayerDeathInfo(playername,limit)
@@ -467,7 +467,7 @@ banRouter.post('/ban',(req,res,next)=>{
   try {
     const {playername,reason,expiredtime,author} = req.body
 
-    BSMAPI.ban.ban(playername,reason,{isdisocrd:false,author},expiredtime)
+    BSMAPI.ban.ban(playername,reason,{isdiscord:false,author},expiredtime)
 
     res.type("application/json").send({success:true})
 
@@ -563,7 +563,7 @@ apisRouter.use("/backup",backupRouter)
 // ブロックイベント
 apisRouter.get('/blockevents',(req,res,next)=>{
   try {
-    let limit = req.query.limit
+    let limit = Number(req.query.limit)
     if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 3000) limit = 500
     
     // ?period[from]=<UNIXTimeStamp>&period[to]=<UNIXTimeStamp>
@@ -639,13 +639,13 @@ debugRouter.post('/server/forcerestart',(req,res,next)=>{
     const token = v4()
     const expired = Date.now()+1000*60*5
     forceRestartToken.set(token,expired)
-    res.type("application/json").send({token,message:"Reply to /api/server/forcerestart/confim",expired})
+    res.type("application/json").send({token,message:"Reply to /api/debug/server/forcerestart/confirm",expired})
   }catch(e) {
     next(e)
   }
 })
 // ServerRestat Comfim
-debugRouter.post('/server/forcerestart/confim',(req,res,next)=>{
+debugRouter.post('/server/forcerestart/confirm',(req,res,next)=>{
   try {
     const token = req.body.token
     if (!token) return res.status(400).send("Validation Error");
@@ -681,14 +681,14 @@ debugRouter.post('/server/update',(req,res,next)=>{
     const token = v4()
     const expired = Date.now()+1000*60*5
     BDSUpdateToken.set(token,expired)
-    res.type("application/json").send({token,message:"Reply to /api/debug/server/update/confim",expired})
+    res.type("application/json").send({token,message:"Reply to /api/debug/server/update/confirm",expired})
   }catch(e) {
     next(e)
   }
 })
 
-// BDS Update Confim
-debugRouter.post('/server/update/confim',async(req,res,next)=>{
+// BDS Update confirm
+debugRouter.post('/server/update/confirm',async(req,res,next)=>{
   try {
     const token = req.body.token
     if (!token) return res.status(400).send("Validation Error");

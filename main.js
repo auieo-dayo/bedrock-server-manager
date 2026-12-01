@@ -972,7 +972,7 @@ const Blocks = {list:new Set(),last:0}
 function getBlocks() {
   const diff =  Date.now() - Blocks.last
   if (1000*60*60*24 <= diff) {
-    const res = logm.db.prepare(`SELECT DISTINCT typeid FROM blockevents`).all()
+    const res = logm.db.prepare(`SELECT DISTINCT typeid FROM blockevents ORDER BY time DESC LIMIT 40;`).all()
     Blocks.list = new Set(res.map(v=>v.typeid))
     Blocks.last = Date.now()
   }

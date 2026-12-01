@@ -9,7 +9,7 @@ export const commandlist = [
         description: "プレイヤーリストを表示します。",
     },
     {
-        name:"p",
+        name:"playerinfo",
         defaultMemberPermissions:"Administrator",
         description: "特定プレイヤーの情報を取得します。(特定チャンネルのみ)",
         options:[
@@ -22,7 +22,7 @@ export const commandlist = [
         ]
     },
     {
-        name:"d",
+        name:"playerdeath",
         defaultMemberPermissions:"Administrator",
         description: "特定プレイヤーの死亡ログ取得します。(特定チャンネルのみ)",
         options:[
@@ -31,98 +31,72 @@ export const commandlist = [
                 description: "対象プレイヤーのゲーマータグ",
                 type: ApplicationCommandOptionType.String,
                 required: true
+            },
+            {
+                name: "limit",
+                description: "取得制限(デフォルトは10)",
+                type: ApplicationCommandOptionType.Integer,
+                required:false
             }
         ]
     },
     {
-        name:"ban",
-        defaultMemberPermissions:"Administrator",
-        description: "BAN系の操作。(特定チャンネルのみ)",
-        options:[
+        name: "log",
+        defaultMemberPermissions: "Administrator",
+        description: "サーバーログを取得する",
+        options: [
             {
-                name:"ban",
-                description: "BANします。",
-                type: ApplicationCommandOptionType.Subcommand,
-                options: [
-                    {
-                        name: "gamertag",
-                        description:"対象プレイヤーのゲーマータグ",
-                        type: ApplicationCommandOptionType.String,
-                        required: true
-                    },
-                    {
-                        name: "reason",
-                        description:"BAN理由",
-                        type: ApplicationCommandOptionType.String,
-                        required: true
-                    },
-                    {
-                        name: "expired",
-                        description: "BAN期間(時間)",
-                        type: ApplicationCommandOptionType.Number,
-                        required: false
-                    }
-                ]
-            },
-            {
-                name: "isbanned",
-                description: "プレイヤーがBANされているか確認します。",
-                type: ApplicationCommandOptionType.Subcommand,
-                options: [
-                    {
-                        name: "gamertag",
-                        description:"対象プレイヤーのゲーマータグ",
-                        type: ApplicationCommandOptionType.String,
-                        required: true
-                    }
-                ]
-            },
-            {
-                name: "list",
-                description: "BANリストを表示します。",
-                type: ApplicationCommandOptionType.Subcommand
-            },
-            {
-                name: "pardon",
-                description: "プレイヤーのBANを解除します。",
-                type: ApplicationCommandOptionType.Subcommand,
-                options: [
-                    {
-                        name: "gamertag",
-                        description:"対象プレイヤーのゲーマータグ",
-                        type: ApplicationCommandOptionType.String,
-                        required: true
-                    }
-                ]
+                name: "limit",
+                description: "取得制限(デフォルトは10)",
+                type: ApplicationCommandOptionType.Integer,
+                required:false
             }
         ]
     },
     {
         name: "backup",
-        defaultMemberPermissions:"Administrator",
-        description: "バックアップ系の操作をします。",
+        defaultMemberPermissions: "Administrator",
+        description: "バックアップ",
         options: [
             {
                 name: "backup",
-                description: "バックアップをします",
+                description: "バックアップを実行する",
                 type: ApplicationCommandOptionType.Subcommand,
                 options: [
                     {
-                        name: "isfull",
-                        description: "フルバックアップ？",
-                        type: ApplicationCommandOptionType.Boolean,
-                        required: false
+                        name: type,
+                        description: "バックアップのタイプ",
+                        type: ApplicationCommandOptionType.String,
+                        required:true,
+                        choices: [
+                            {name:"差分バックアップ",value:"diffBackup"},
+                            {name:"フルバックアップ",value:"fullBackup"}
+                        ]
                     }
                 ]
             },
             {
                 name: "restore",
-                description: "復元します(サーバーが一度停止します。)",
-                type: ApplicationCommandOptionType.Subcommand,
+                description: "復元する",
+                type:ApplicationCommandOptionType.Subcommand,
                 options: [
                     {
                         name: "target",
-                        description: "どこまで戻すか",
+                        description: "復元するバックアップ",
+                        type: ApplicationCommandOptionType.String,
+                        autocomplete: true,
+                        required: true
+                    }
+                ]
+            },
+            {
+                name: "export",
+                description: "エクスポートする",
+                type:ApplicationCommandOptionType.Subcommand,
+                options: [
+                    {
+                        name: "target",
+                        description: "エクスポートするバックアップ",
                         type: ApplicationCommandOptionType.String,
                         autocomplete: true,
                         required: true
@@ -131,30 +105,30 @@ export const commandlist = [
             },
             {
                 name: "list",
-                description: "バックアップリストを取得します",
+                description: "バックアップリスト",
                 type: ApplicationCommandOptionType.Subcommand,
             }
         ]
     },
     {
-        name: "block",
-        defaultMemberPermissions:"Administrator",
-        description: "ブロックの設置、破壊に関するイベント",
+        name: "blockevent",
+        description: "ブロックログを取得",
+        defaultMemberPermissions: "Administrator",
         options: [
             {
                 name: "type",
-                description: "イベントタイプ",
-                type: ApplicationCommandOptionType.String,
+                description: "イベントタイプで絞り込み",
+                type: ApplicationCommandOptionType.Integer,
                 choices: [
-                    {name: "設置",value: "place"},
-                    {name: "破壊",value: "break"},
-                    {name: "爆発による破壊",value: "explode"}
+                    {name: "設置",value: 0},
+                    {name: "破壊",value: 1},
+                    {name: "爆発による破壊",value: 2}
                 ],
             },
             {
                 name: "player",
                 description: "プレイヤーで絞り込み",
-                type: ApplicationCommandOptionType.String,
+                type:ApplicationCommandOptionType.String,
             },
             {
                 name: "block",
@@ -163,50 +137,56 @@ export const commandlist = [
                 autocomplete:true
             },
             {
-                name: "minutes",
-                description: "時間で絞り込み(分)",
-                type: ApplicationCommandOptionType.Integer
-            },
-            {
-                name: "dontskiptnt",
-                description: "TNTのログををスキップしない",
-                type:ApplicationCommandOptionType.Boolean
+                name: "dontskiptntlog",
+                description: "TNTログをスキップしない",
+                type: ApplicationCommandOptionType.Boolean
             }
         ]
     },
     {
         name: "debug",
-        description: "debug用情報を取得します",
-        defaultMemberPermissions:"Administrator",
-        options: [
-            {
-                name:"option",
-                description: "オプション",
-                required: false,
-                type: ApplicationCommandOptionType.String,
-                choices: [
-                    {name: "walCheckPoint(PASSIVE)",value:"WalCheckPoint"},
-                    {name:"Info",value:"Info"},
-                    {name:"Status",value:"Status"},
-                    {name:"BDSを強制再起動",value:"forceRestart"}
-                ]
-            }
-        ]
-    },
-    {
-        name: "update",
-        description: "BDSのアップデートに関する操作",
+        description: "デバッグ操作",
         defaultMemberPermissions: "Administrator",
         options: [
             {
-                name: "option",
-                description: "オプション",
-                type: ApplicationCommandOptionType.String,
-                required: true,
-                choices: [
-                    {name:"CheckUpdate",value:"checkupdate"},
-                    {name:"StartUpdate",value:"startupdate"},
+                name: "walcheckpoint",
+                description: "WalCheckpointを実行します",
+                type: ApplicationCommandOptionType.Subcommand,
+                options: [
+                    {
+                        name: "mode",
+                        description: "WalCheckpointのモード",
+                        type: ApplicationCommandOptionType.String,
+                        autocomplete: true
+                    }
                 ]
+            },
+            {
+                name: "update",
+                description: "アップデート系操作",
+                type: ApplicationCommandOptionType.SubcommandGroup,
+                options: [
+                    {
+                        name: "check",
+                        description: "アップデートをチェック",
+                        type: ApplicationCommandOptionType.Subcommand
+                    },
+                    {
+                        name: "startupdate",
+                        description: "アップデートを開始",
+                        type: ApplicationCommandOptionType.Subcommand
+                    }
+                ]
+            },
+            {
+                name: "forcerestart",
+                description: "BDSを強制再起動します",
+                type: ApplicationCommandOptionType.Subcommand,
+            },
+            {
+                name: "info",
+                description: "デバッグ情報を取得する",
+                type: ApplicationCommandOptionType.Subcommand
             }
         ]
     }

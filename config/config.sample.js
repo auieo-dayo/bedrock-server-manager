@@ -56,19 +56,14 @@ const config = {
                 "deathInfo": {
                     // 管理者用チャンネルからプレイヤーの死亡情報を取得できるようにするか
                     "enabled":true,
-                    // プレフィックスの設定 (デフォルトだと?d Playerか?deathinfo Playerで取得)
-                    "prefix": ["?d","?deathinfo"]
                 },
                 "playerInfo": {
                     // 管理者用チャンネルからプレイヤーの簡単な情報を取得できるようにするか
                     "enabled":true,
-                    // プレフィックスの設定 (デフォルトだと?p Playerか?playerinfo Playerで取得)
-                    "prefix": ["?p","?playerinfo"]
                 },
                 "ban": {
                     // 管理者用チャンネルからプレイヤーのBAN情報を管理する方法
                     "enabled": true,
-                    "prefix": ["?b","?ban"]
                 }
                 
             }

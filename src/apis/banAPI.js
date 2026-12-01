@@ -39,7 +39,7 @@ class BanAPI {
             const BanEndText = BanEnd ? msToYMDHMS(BanStart,BanEnd) : "無期限"
             const NowtoBanEndText = BanEnd ? msToYMDHMS(new Date(),BanEnd) : "無期限" 
 
-            const message = `あなたは「§l${reason}§r」により§l${BanStartText}§rから§l${BanEndText}§rの間BANされています。解除まで:§l${NowtoBanEndText}§r`
+            const message = `あなたは「${baninfo.reason}」により${BanStartText}から${BanEndText}の間BANされています。\n\n解除まで:${NowtoBanEndText}`
             
             const json = JSON.stringify({"type":"kick",playername,"message":`${Buffer.from(message).toString("base64")}`}).replaceAll("\"","'").replaceAll("\\","\\\\'")
             this.BDS.sendCommand(`send "${json}"`)

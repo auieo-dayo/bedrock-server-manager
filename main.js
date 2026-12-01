@@ -923,142 +923,30 @@ client.once(discord.Events.ClientReady, async () => {
 
 
 
-const deprecatePrefix = async (message,slashcommand)=> {
-  await message.reply({content:`このプレフィックスコマンドは**非推奨になりました**\n\nスラッシュコマンド: ${slashcommand} をお使いください`,flags:discord.MessageFlags.SuppressNotifications})
-}
-// Discordチャットイベント
+
+// チャットと?pl
 client.on(discord.Events.MessageCreate, message => {
   if (message.channelId == config.Discord.notifications.chat.channelId) {
     if (message.author.bot) return;
-    // helpなら
-    if (message.content == "?help") {
-      const commands = {
-        "help": {
-          "enabled": true,
-          "prefix": ["?help"],
-          "description": "このヘルプを表示します。"
-        },
-        "playerlist": {
-          "enabled": true,
-          "prefix": ["?pl","?playerlist"],
-          "description": "プレイヤーリストを表示します。"          
-        }
-      }
-      const md = Object.entries(commands)
-          .filter(([_, cmd]) => cmd.enabled)
-          .map(([name, cmd]) =>
-            `\`${name}\`**${cmd.prefix.join(" | ")}**\n${cmd.description}`
-          )
-          .join("\n\n")
-      return message.reply(`# Helps\n${md}`)
-    }
     // PlayerListなら
-    if (message.content == "?playerlist" || message.content == "?pl") return discordCommands.chat.pl(onlinePlayer,message);
-
+    if (message.content == "?playerlist" || message.content == "?pl") {
+      const onlinePlayer = BSMAPI.getOnlineList()
+      const embed = new discord.EmbedBuilder()
+      embed.setTimestamp(new Date())
+      embed.setTitle("PlayerList")
+      embed.setColor(0xff4778)
+      let md = ""
+      onlinePlayer.forEach((v)=>{
+        const joined = (v.joined/1000).toFixed(0)
+        md+=`- **${v.name}**(ログイン日時:<t:${joined}:R>)\n`
+      })
+      embed.setDescription(md||"<プレイヤーがいません>")
+      message.reply({embeds:[embed]})
+      return
+    }
     // チャットを送信
     chatmng.sendtoMC(message.author.displayName,message.content)
-
-
-    // 管理者用ディスコチャンネルなら
-    } else if (message.channelId == config.Discord.notifications.toAdmin.channelId && config.Discord.notifications.toAdmin.enabled) {
-      // helpなら
-      if (message.content == "?help") {
-        const commands = {
-          "help": {
-            "enabled": true,
-            "prefix": ["?help"],
-            "description": "このヘルプを表示します。"
-          },
-          "playerinfo": {
-            "enabled": config.Discord.notifications.toAdmin.playerInfo.enabled,
-            "prefix": config.Discord.notifications.toAdmin.playerInfo.prefix,
-            "description": "簡単なプレイヤーの情報を取得します。"          
-          },
-          "deathinfo": {
-            "enabled": config.Discord.notifications.toAdmin.deathInfo.enabled,
-            "prefix": config.Discord.notifications.toAdmin.deathInfo.prefix,
-            "description": "最新十件で死亡場所等を取得します"
-          },
-          "BAN": {
-            "enabled": config.Discord.notifications.toAdmin.ban.enabled,
-            "prefix": config.Discord.notifications.toAdmin.ban.prefix,
-            "description":"BAN系の操作(list,isbanned,ban,pardon)"
-          }
-        }
-       const md = Object.entries(commands)
-            .filter(([_, cmd]) => cmd.enabled)
-            .map(([name, cmd]) =>
-              `\`${name}\`**${cmd.prefix.join(" | ")}**\n${cmd.description}`
-            )
-            .join("\n\n")
-        message.reply(`# Helps\n${md}`)
-      }
-      
-      // playerinfo プレフィックスで始まっていたら
-      if (config.Discord.notifications.toAdmin.playerInfo.enabled && config.Discord.notifications.toAdmin.playerInfo.prefix.some(pre => message.content.startsWith(pre))) {
-        const prefix = config.Discord.notifications.toAdmin.playerInfo.prefix.find(pre =>
-          message.content.startsWith(`${pre} `)
-        )
-        if (prefix) {
-          const content = message.content.slice(prefix.length+1)
-          discordCommands.admin.p(bds,message,content)
-          deprecatePrefix(message,"/p")
-        }
-     } 
-
-      // deathinfo プレフィックスで始まっていたら
-      if (config.Discord.notifications.toAdmin.deathInfo.enabled && config.Discord.notifications.toAdmin.deathInfo.prefix.some(pre => message.content.startsWith(pre))) {
-        const prefix = config.Discord.notifications.toAdmin.deathInfo.prefix.find(pre =>
-          message.content.startsWith(`${pre} `)
-        )
-        if (prefix){ 
-          const content = message.content.slice(prefix.length+1)
-          discordCommands.admin.d(content,message,channels.admin,logm)
-          deprecatePrefix(message,"/d")
-        }
-      }
-
-      // BAN プレフィックスで始まっていたら
-      if (config.Discord.notifications.toAdmin.ban.enabled && config.Discord.notifications.toAdmin.ban.prefix.some(pre => message.content.startsWith(pre))) {
-        const prefix = config.Discord.notifications.toAdmin.ban.prefix.find(pre =>
-          message.content.startsWith(`${pre} `) 
-        )
-        if (prefix){ 
-          const content = message.content.slice(prefix.length+1).trim().split(/\s+/);
-          if (!content[0]) {
-            return sendLongMessage(channels.admin,"# list,isbanned,ban,pardonを指定してください")
-          }
-          switch(content[0]) {
-            case "list": {
-              discordCommands.admin.ban.list(bm,message)
-              deprecatePrefix(message,"/ban list")
-              break;
-            }
-            case "isbanned": {
-              discordCommands.admin.ban.isbanned(bm,content[1],message)
-              deprecatePrefix(message,"/ban isbanned")
-              break;
-            }
-            case "ban": {
-              discordCommands.admin.ban.ban(content[1],content[2],bm,onlinePlayer,bds,message,{author:message.author,isdiscord:true})
-              deprecatePrefix(message,"/ban ban")
-              break;
-            }
-            case "pardon": {
-              discordCommands.admin.ban.pardon(content[1],bm,message)
-              deprecatePrefix(message,"/ban pardon")
-              break;
-            }
-            case "help": {
-              message.reply({content:"# BanHelp\nlist\nisbanned `<playername>`\nban `<playername>` `<reason>`\npardon `<playername>`"})
-              deprecatePrefix(message,"/ban")
-              break
-            }
-          }
-        }
-      }
     }
-
 });
 
 /**
@@ -1535,10 +1423,10 @@ bds.on("spawn",(json)=>{
     const BanEnd = baninfo.expiredtime ? new Date(baninfo.expiredtime) : null
     const BanEndText = BanEnd ? msToYMDHMS(BanStart,BanEnd) : "無期限"
     const NowtoBanEndText = BanEnd ? msToYMDHMS(new Date(),BanEnd) : "無期限" 
-
-    setTimeout(()=>{
-      bds.sendCommand(`kick "${json.name}" "あなたは「§l${baninfo.reason}§r」により§l${BanStartText}§rから§l${BanEndText}§rの間BANされています。解除まで:§l${NowtoBanEndText}§r"`,true) 
-    },1000*4)
+    const message = `あなたは「${baninfo.reason}」により${BanStartText}から${BanEndText}の間BANされています。\n\n解除まで:${NowtoBanEndText}`
+    
+    const kickjson = JSON.stringify({"type":"kick","playername":json.name,"message":`${Buffer.from(message).toString("base64")}`}).replaceAll("\"","'").replaceAll("\\","\\\\'")
+    setTimeout(()=>{bds.sendCommand(`send "${kickjson}"`)},350)
     if (config.Discord.notifications.toAdmin.ban.enabled && channels.admin) channels.admin.send({content:`BAN者[${json.name}]を自動キックしました`})
   }
   if (config.console.joinPlayerLogToConsole) console.log(chalk.bgBlue(`PlayerJoin:${json.name}`))

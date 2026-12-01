@@ -315,8 +315,7 @@ system.beforeEvents.startup.subscribe((ev)=>{
                 BSM_SendPW = new SecretString(`Basic ${btoa(`BDS_Send:${pass}`)}`)
                 console.log(`Catch SendPW`)
             } else if (json.type == "kick") {
-                const {message,playername} = json.data
-                world.getAllPlayers().find((v)=>(v.name === playername)).runCommand(`kick @s "${atob(message)}"`)
+                world.getAllPlayers().find((v)=>(v.name === json.playername)).runCommand(`kick @s ${atob(json.message)}`)
             }
         })
       })

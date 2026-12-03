@@ -48,11 +48,10 @@ class bdsAPI {
                     this.JobManager.endJob(jobID,false,{version:this.BDSManager.BDSver},"update is already in progress.")
                     return
                 }
-                const latestVersionList = await this.fetchBDS.getLatestVersion()
-                const latestVersion = latestVersionList[this.fetchBDS.getRunningOS()][`${this.configManager.update.Minecraft.isPreview?"Preview":"Release"}`].version;
+                const updateInfo = await this.CheckUpdate()
                 this.JobManager.middleJob(jobID,false,"FetchedVersionList")
                 
-                if (latestVersion === this.BDSManager.BDSver) {
+                if (!updateInfo.updatable) {
                     this.JobManager.endJob(jobID,false,{version:latestVersion},"Not Updatable")
                     return
                 }

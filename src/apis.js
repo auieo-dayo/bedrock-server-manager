@@ -75,22 +75,7 @@ class API {
                 case LoggerType.events.chat: {
                     result.message = metadata.message
                     result.data = value.message
-                    result.isDiscord = metadata.isdiscord
                     break;
-                }
-                // プレイヤー退室
-                case LoggerType.events.PlayerLeave : {
-                    result.location = metadata.location
-                    result.dimension = metadata.dimension
-                    break;
-                }
-                // 死亡ログ
-                case LoggerType.events.death: {
-                    result.player = value.player
-                    result.reason = metadata.reason
-                    result.location = metadata.location
-                    result.location = metadata.location
-                    result.dimension = metadata.dimension
                 }
             }
 
@@ -121,10 +106,11 @@ class API {
             },1000*15)
             const onEndJob = (jobid,__isfailed,result)=>{
                 if (jobID !== jobid) return;
+                this.JobManager.off("endJob",onEndJob)
                 clearTimeout(id)
                 resolve(result);
             }
-            this.JobManager.once("endJob",onEndJob)
+            this.JobManager.on("endJob",onEndJob)
         })
 
         return result
@@ -200,6 +186,10 @@ class API {
 
         // プレイヤーフィルター
         filter.player?.forEach((value,i,arr)=>{
+            // 最初かつブロックフィルターがあるなら
+            if (i === 0 && ((filter.block?.length) >= 1)) {
+                conditions.push(`AND`)
+            }
             // 最初かつ2種以上あるなら
             if (i === 0 && arr.length >= 2) {
                 conditions.push(`(player = ? COLLATE NOCASE OR`)
@@ -226,7 +216,7 @@ class API {
                 throw new Error("BlockEvent API Validation Error")
             }
             // 最初かつブロックフィルターがあるなら
-            if (i === 0 && ((filter.block?.length) >= 1)) {
+            if (i === 0 && ((filter.player?.length) >= 1)) {
                 conditions.push(`AND`)
             }
 

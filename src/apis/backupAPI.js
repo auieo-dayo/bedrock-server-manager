@@ -81,7 +81,6 @@ class BackupAPI {
 
                 this.JobManager.middleJob(jobID,false,"Restoring...")
                 const result = await this.BackupManager.restore(target)
-                this.JobManager.middleJob(jobID,false,"Starting BDS...")
                 this.BDSManager.restart()
 
                 this.JobManager.endJob(jobID,false,result,"End of Restore")

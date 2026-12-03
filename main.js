@@ -17,7 +17,6 @@ const wst = new wstoken(60000)
 import config from "./src/config.js";
 import playerstore from "./src/playerList.js"
 import BanManager from "./src/ban.js"
-import discordCommands from "./src/discord/commands.js"
 import { setCommands } from "./src/discord/setGuildCommands.js"
 import {formatDate,msToYMDHMS} from "./src/formatDate.js"
 import BDS from "./src/BDS.js"
@@ -716,7 +715,7 @@ debugRouter.get('/info',async(req,res,next)=>{
     const DBRecodeCount = BSMAPI.db.getRecordCount()
     
 
-    const result = {...info,database:{size:DBsize,lastUpdate:lastDBUpdate,recodeCount:DBRecodeCount},backup:latestbackup}
+    const result = {...info,database:{size:DBsize,lastUpdate:lastDBUpdate,recodeCount:DBRecodeCount},latestBackup:latestbackup}
     res.type("application/json").status(200).send(result)
     
   }catch(e) {
@@ -972,7 +971,7 @@ const Blocks = {list:new Set(),last:0}
 function getBlocks() {
   const diff =  Date.now() - Blocks.last
   if (1000*60*60*24 <= diff) {
-    const res = logm.db.prepare(`SELECT DISTINCT typeid FROM blockevents ORDER BY time DESC LIMIT 40;`).all()
+    const res = logm.db.prepare(`SELECT DISTINCT typeid FROM blockevents ORDER BY time DESC LIMIT 60;`).all()
     Blocks.list = new Set(res.map(v=>v.typeid))
     Blocks.last = Date.now()
   }
@@ -984,15 +983,12 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
   const { channel } = interaction
   // 対象サーバー以外ならスキップ
   if(config.Discord.guildId !== channel.guildId) return
-  // AutoCompleteの設定
+  // AutoCompleteの処理
   if (interaction.isAutocomplete()) {
     const focused = interaction.options.getFocused(true);
     const commandName = interaction.commandName
     // BlockEventsのAutoComplete
-    if (focused.name == "block" && commandName == "block") {
-      if (!config.blockLog.enabled) {
-        return await interaction.respond([])
-      }
+    if (focused.name == "block" && commandName == "blockevent") {
       const q = focused.value.toLowerCase()
       /**
        * @type {string[]}
@@ -1024,10 +1020,20 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
       const cachelist = await getBackupCache()
       let blist = [...cachelist].sort((a,b)=>Number(b.value) - Number(a.value))
       if (focused.value) {
-        blist = blist.filter((v)=>`${v.value}`.startsWith(focused.value))
+        blist = blist.filter((v)=>(`${v.name}`.startsWith(focused.value))||(`${v.value}`.startsWith(focused.value)))
       }
       blist = blist.slice(0,25)
       return await interaction.respond(blist)
+    }
+
+    // DebugのWalCheckPointのmodeのやつ
+    const subcommand = interaction.options.getSubcommand();
+    if (commandName === "debug") {
+      
+      if (focused.name === "mode" && subcommand === "walcheckpoint") {
+        return await interaction.respond(BSMAPI.db.WALCheckPointAllowedModes.map((v)=>({name:v,value:v})))
+      }
+
     }
   }
 
@@ -1035,60 +1041,41 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
   if (interaction.isButton()) {
     const buttonid = interaction.customId
     const [key,timeout,userid] = buttonid.split("_")
-1
-    // BDSのアップデートなら
+    // アップデート
     if (key === "bdsUpdate") {
       await interaction.update({components:[]})
-      // 本人以外なら
-      if (userid !== interaction.user.id) {
-        await interaction.followUp({content:"本人以外は実行できません。"});
-        return
-      }
-      // アップデート中なら
-      if (fetchBDS.updating) {
-        await interaction.followUp({content:"アップデート中です"});
-        return
-      }
-      
-      if (timeout < Date.now()) return;
-      
-      const msg = await interaction.followUp({content:"アップデート中です...(BDSの終了待機中)"})
+      if (Date.now() >= timeout) return await interaction.followUp({content:"タイムアウトしました。もう一度実行してみてください。"});
+      if (userid !== interaction.user.id) return await interaction.followUp({content:"本人以外は実行できません。"});
+      if (fetchBDS.updating)  return await interaction.followUp({content:"すでにアップデート中です"});
 
-      const onClose = async() =>{
-        msg.edit({content:"アップデート中です...(コピー,展開中)"})
-        bds.off("close",onClose)
-        await fetchBDS.fetchBDS(config.update.Minecraft.isPreview,fetchBDS.getRunningOS(),await fetchBDS.getLatestVersion())
-        msg.edit({content:"アップデート中です...(その他初期化処理)"})
-        await syncEnv()
-        await setModuleConfig()
-        await addon_copy()
-        msg.edit({content:"アップデートが完了しました"})
-        bds.restart()
+      const onEndUpdate = (id,isfailed,result)=> {
+        if (id !== jobID) return;
+        JobManager.off("endJob",onEndUpdate)
+        JobManager.off("middleJob",onMiddleUpdate)
+        if (isfailed) {
+          msg.edit({content:`UpdateError: ${result?.message}\n-# JobID:${jobID}`})
+        } else {
+          msg.edit({content:`Update success\n-# JobID:${jobID}`})
+        }
       }
-      bds.on("close",onClose)
-      bds.exit()
+      const onMiddleUpdate = (id,__isfailed,__result,message)=>{
+        if (id !== jobID) return;
+        msg.edit({content:`${message}\n-# JobID:${jobID}`},)
+      }
+      JobManager.on("middleJob",onMiddleUpdate)
+      JobManager.on("endJob",onEndUpdate)
+      const msg = await interaction.followUp({content:"アップデート中です..."})
+      const {jobID} = BSMAPI.BDS.update()
     }
 
-    // ForceRestartなら
-    // forceRestart_${Date.now() + 1000*60*5}_${interaction.user.id}
     if (key === "forceRestart") {
       await interaction.update({components:[]})
-      // 本人以外なら
-      if (userid !== interaction.user.id) {
-        await interaction.followUp({content:"本人以外は実行できません。"});
-        return
-      }
-      // タイムアウト
-      if (timeout < Date.now()) return;
-
-      await interaction.followUp({content:"強制再起動を開始しました。"})
-
-      bds.bds.once("close",()=>{
-        bds.restart()
-      })
-      bds.forceExit("SIGKILL")
-      
+      if (Date.now() >= timeout) return await interaction.followUp({content:"タイムアウトしました。もう一度実行してみてください。"});
+      if (userid !== interaction.user.id) return await interaction.followUp({content:"本人以外は実行できません。"});
+      BSMAPI.BDS.forceRestart()
+      await interaction.followUp({content:"強制再起動を実行しました。"})
     }
+
   }
 
   // コマンド以外ならreturn
@@ -1096,103 +1083,270 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
   if (!interaction.isCommand()) return;
   const { commandName } = interaction;  
   // PlayerListの場合
-  if (commandName == "pl" && [config.Discord.notifications.chat.channelId,config.Discord.notifications.toAdmin.channelId].includes(channel.id)) return await discordCommands.chat.pl(onlinePlayer,interaction);
+  if (commandName == "pl" && [config.Discord.notifications.chat.channelId,config.Discord.notifications.toAdmin.channelId].includes(channel.id)) {
+    const onlinePlayer = BSMAPI.getOnlineList()
+    const embed = new discord.EmbedBuilder()
+    embed.setTimestamp(new Date())
+    embed.setTitle("PlayerList")
+    embed.setColor(0xff4778)
+    let md = ""
+    onlinePlayer.forEach((v)=>{
+      const joined = (v.joined/1000).toFixed(0)
+      md+=`- **${v.name}**(ログイン日時:<t:${joined}:R>)\n`
+    })
+    embed.setDescription(md||"<プレイヤーがいません>")
+    interaction.reply({embeds:[embed]})
+    return
+  }
 
   // 以降はAdminチャンネル用コマンドだからここでチェック
   if (channel.id !== config.Discord.notifications.toAdmin.channelId) return
 
 
   // PlayerInfo
-  if (commandName == "p" && config.Discord.notifications.toAdmin.playerInfo.enabled) {
+  if (commandName == "playerinfo" && config.Discord.notifications.toAdmin.playerInfo.enabled) {
     const gamertag = interaction.options.getString("gamertag")
-    return await discordCommands.admin.p(bds,interaction,gamertag)
+    const info = await BSMAPI.getPlayerInfo(gamertag)
+
+    const embed = new discord.EmbedBuilder()
+    embed.setTimestamp(new Date())
+    embed.setTitle(`[${gamertag}]の情報`)    
+    
+    // プレイヤーがいなかったとき用
+    if (info.iserr) {
+      const lastlogout = BSMAPI.getLastLogoutInfo(gamertag)
+      // 最終ログアウト情報もなかった時のやつ
+      if (!lastlogout.success) {
+        embed.setDescription("<プレイヤーの情報がありませんでした>")
+        embed.setColor(0xf03535)
+      } else {
+        embed.setDescription(`<プレイヤーが現在ワールドにいないため情報を取得できませんでした>\n**最終ログアウト**:<t:${(lastlogout.logoutTime/1000).toFixed(0)}:S>\n**ログアウト位置**:${Number(lastlogout.location.x).toFixed(0)} ${Number(lastlogout.location.y).toFixed(0)} ${Number(lastlogout.location.z).toFixed(0)}(${lastlogout.dimension})`)
+        embed.setColor(0xf08d24)
+      }
+    } else {
+      const player = BSMAPI.getOnlineList().find((v)=>v.name === gamertag)
+      
+      embed.addFields({name:"座標",value:`${Object.values(info.data.location).map((v)=>v.toFixed(0)).join(" ")}`,inline:true})
+      embed.addFields({name:"ディメンション",value:`${info.data.dimension}`,inline:true})
+
+      embed.addFields({name:"ゲームモード",value:`${info.data.gamemode}`,inline:true})
+      embed.addFields({name:"HP",value:`${info.data.hp.now}/${info.data.hp.max}`,inline:true})
+
+      embed.addFields({name:"メインハンド",value:`${info.data.mainhand}`,inline:true})
+      embed.addFields({name:"ログイン日時",value:`<t:${(player.joined/1000).toFixed(0)}:S>`,inline:true})
+      
+      embed.setColor(0xf0ed54)
+    }
+
+    return await interaction.reply({embeds:[embed]})
   }
   // DeathInfo
-  if (commandName == "d" && config.Discord.notifications.toAdmin.deathInfo.enabled) {
+  if (commandName == "playerdeath" && config.Discord.notifications.toAdmin.deathInfo.enabled) {
     const gamertag = interaction.options.getString("gamertag")
-    await discordCommands.admin.d(gamertag,interaction,channel,logm)
+    let limit = interaction.options.getInteger("limit") || 10;
+    if (limit >= 20) limit = 19;
+    const deathInfo = BSMAPI.getPlayerDeathInfo(gamertag,limit)
+    
+    const components = new discord.ContainerBuilder()
+    components.setAccentColor(0x8ceb34)
+    components.addTextDisplayComponents([new discord.TextDisplayBuilder({content:`# [${gamertag}]の死亡ログ`})])
+
+    for (const dI of deathInfo) {
+      components.addTextDisplayComponents([
+        new discord.TextDisplayBuilder({content:`## <t:${(dI.time/1000).toFixed(0)}:S>\n- **死亡理由**:${dI.metadata.reason}\n- **座標**:${Object.values(dI.metadata.location).map((v)=>v.toFixed(0)).join(" ")} ${dI.metadata.dimension})`}),
+      ])
+      components.addSeparatorComponents(new discord.SeparatorBuilder({spacing:discord.SeparatorSpacingSize.Large}))
+    }
+
+    return interaction.reply({components:[components],flags:discord.MessageFlags.IsComponentsV2})
+
+  }
+  if (commandName === "log") {
+    let limit = interaction.options.getInteger("limit") || 10;
+    if (limit > 30) limit = 30;
+    const logs = BSMAPI.getLog(250).filter((v)=>v.type==="BDS").sort((a,b)=>(a.id - b.id)).splice(0,limit)
+
+    const embed = new discord.EmbedBuilder()
+    embed.setTitle("BDS Logs")
+    embed.setTimestamp(new Date())
+    embed.setColor(0xb4f054)
+    let md = ""
+    logs.forEach((v)=>{
+      md+=`${String(v.message).trim()}\n`
+    })
+    if (md === "") md+="<NotFoundLog>";
+    embed.setDescription(md)
+    
+    return interaction.reply({embeds:[embed]})
   }
   // Backup系
   if (commandName === "backup") {
     const sub = interaction.options.getSubcommand();
     if (sub === "backup") {
-      const isfull = interaction.options.getBoolean("isfull")? true : false
-      await interaction.deferReply({content:`${isfull ? "フル":"差分"}バックアップ中...`})
-      discordCommands.admin.backup.backup(isfull,backup,interaction,bds,onlinePlayer)
-    }else if (sub == "restore") {
-      const target = interaction.options.getString("target")
-      await interaction.deferReply({content:`復元中...`})
-      discordCommands.admin.backup.restore(backup,target,interaction,bds)
-    }else if (sub == "list") {
+      let isFull = false
+      if (interaction.options.getString("type") === "fullBackup") isFull = true;
+      const onEndBackup = (id,isfailed,result)=> {
+        if (id !== jobID) return;
+        JobManager.off("endJob",onEndBackup)
+        JobManager.off("middleJob",onMiddleBackup)
+        if (isfailed) {
+          interaction.editReply({content:`BackupError: ${result?.message}\n-# JobID:${jobID}`})
+        } else {
+          interaction.editReply({content:`${result.fullBackup ? "Full" : "Diff"} Backup success.\n-# JobID:${jobID}`})
+        }
+      }
+      const onMiddleBackup = (id,__isfailed,__result,message)=>{
+        if (id !== jobID) return;
+        interaction.editReply({content:`${message}\n-# JobID:${jobID}`},)
+      }
+      JobManager.on("middleJob",onMiddleBackup)
+      JobManager.on("endJob",onEndBackup)
+      await interaction.reply({content:`バックアップ中...`})
+      const {jobID} = BSMAPI.backup.backup(isFull,`FromDiscord`)
+      return
+    }
+
+    // Restore
+    if (sub === "restore") {
+      const target = Number(interaction.options.getString("target"))
+
+      const onEndRestore = (jobid,isfailed,result)=>{
+        if (jobid !== jobID) return; 
+        JobManager.off("endJob",onEndRestore)
+        JobManager.off("middleJob",onMidlleRestore)
+
+        if (isfailed) {
+          interaction.editReply({content:`RestoreError: ${result?.message}\n-# JobID:${jobID}`})
+        } else {
+          interaction.editReply({content:`Success of Restore\n-# JobID:${jobID}`})
+        }
+      }
+      const onMidlleRestore = (jobid,__isfailed,__result,message)=>{
+        if (jobid !== jobID) return; 
+        interaction.editReply({content:`${message}\n-# JobID:${jobID}`},)
+      }
+      JobManager.on("middleJob",onMidlleRestore)
+      JobManager.on("endJob",onEndRestore)
+      await interaction.reply({content:`リストア中...`})
+      const {jobID} = BSMAPI.backup.restore(target)
+      return
+    }
+
+    // List
+    if (sub === "list") {
       await interaction.deferReply({content:`取得中...`})
-      await discordCommands.admin.backup.list(backup,interaction)
-    }
-  }
-  // Ban系
-  if (commandName === "ban") {
+      const list = await BSMAPI.backup.list()
+      let md = "# Today's Backup List\n"
+      list.todaybackuplist.forEach((v)=>{
+        const backupDate = new Date(`${v.date.yyyy}/${v.date.MM}/${v.date.dd} ${v.date.hh}:${v.date.mm}:${v.date.ss}`);
+        md+=`- <t:${(backupDate.getTime()/1000).toFixed(0)}:S> (**${v.full ? "フル" : "差分"}**)\n`
+      })
 
-    const sub = interaction.options.getSubcommand();
-    
-    if (sub === "list") return await discordCommands.admin.ban.list(bm,interaction)
-    const gamertag = interaction.options.getString("gamertag")
-    
-    if (sub === "ban") {
-      const reason = interaction.options.getString("reason")
-      const expired = interaction.options.getNumber("expired")
-      let expiredtime = Date.now()
-      if (expired) expiredtime+=expired*60*60*1000
-      return await discordCommands.admin.ban.ban(gamertag,reason,bm,onlinePlayer,bds,interaction,{author:interaction.user.username,isdiscord:true},expired ? expiredtime : null)
+      return interaction.editReply({content:md})
     }
+    
+    // Export
+    if (sub === "export") {
+      const target = Number(interaction.options.getString("target"))
+      const onEndExport = (jobid,isfailed,result)=>{
+        if (jobid !== jobID) return; 
+        JobManager.off("endJob",onEndExport)
+        JobManager.off("middleJob",onMidlleExport)
 
-    switch(sub) {
-      case "isbanned": return await discordCommands.admin.ban.isbanned(bm,gamertag,interaction)
-      case "pardon": return await discordCommands.admin.ban.pardon(gamertag,bm,interaction)
+        if (isfailed) {
+          interaction.editReply({content:`ExportError: ${result?.message}\n-# JobID:${jobID}`})
+        } else {
+          const { expire, path } = result
+          interaction.editReply({content:`Success of Export\n- ExportPath:${path}\n- 有効期限:<t:${(expire/1000).toFixed(0)}:R>\n-# JobID:${jobID}`})
+        }
+      }
+      const onMidlleExport = (jobid,__isfailed,__result,message)=>{
+        if (jobid !== jobID) return; 
+        interaction.editReply({content:`${message}\n-# JobID:${jobID}`},)
+      }
+      JobManager.on("middleJob",onMidlleExport)
+      JobManager.on("endJob",onEndExport)
+      await interaction.reply({content:`エクスポート中...`})
+      const {jobID} = BSMAPI.backup.export(target)
+      return
     }
   }
   // Block系
-  if (commandName === "block") {
+  if (commandName === "blockevent") {
+    let limit = 19
 
-    if (!config.blockLog.enabled) {
-      return await interaction.reply({content:"ブロックログの収集が有効になっていません"})
+    const type = interaction.options.getInteger("type")
+    const player = interaction.options.getString("player")
+    const block = interaction.options.getString("block")
+
+    const filter = {}
+    if (type) filter.actionType = [type]; else filter.actionType = [Logger.Types.blockevents.actiontype.BreakBlock,Logger.Types.blockevents.actiontype.PlaceBlock]
+    if (player) filter.player = [player];
+    if (block) filter.block = [block];
+    
+
+    const blocklog = BSMAPI.getBlockEventLog(filter,limit)
+
+    const components = new discord.ContainerBuilder()
+    components.setAccentColor(0xffac38)
+    components.addTextDisplayComponents([new discord.TextDisplayBuilder({content:`# ブロックログ一覧`})])
+
+    for (const bL of blocklog) {
+      const time = new Date(bL.time)
+      const timeText = `${time.getFullYear()}/${time.getMonth()+1}/${time.getDate()} ${time.getHours()}:${time.getMinutes()}:${time.getSeconds()}`
+      const action = Object.keys(Logger.Types.blockevents.actiontype)[bL.actiontype]
+      
+      components.addTextDisplayComponents([
+        new discord.TextDisplayBuilder({content:`## [**${bL.player}**] - **${action}** - **${bL.typeid}**\n- 日時: ${timeText}\n- 座標: **${bL.x.toFixed(0)} ${bL.y.toFixed(0)} ${bL.z.toFixed(0)}** (${bL.dimension})`}),
+      ])
+      components.addSeparatorComponents(new discord.SeparatorBuilder({spacing:discord.SeparatorSpacingSize.Large}))
     }
 
-    const type = interaction.options.getString("type")
-    const player = interaction.options.getString("player")
-    const minutes = interaction.options.getInteger("minutes")
-    const block = interaction.options.getString("block")
-    const dontskiptnt = interaction.options.getBoolean("dontskiptnt")
+    return interaction.reply({components:[components],flags:discord.MessageFlags.IsComponentsV2})
+    
+  }
 
-    return await discordCommands.admin.block(interaction,type,player,block,minutes,logm,dontskiptnt)
-  }
-  // debug
-  if (commandName == "debug") {
-    const option = interaction.options.getString("option")
-    // Info(デフォルト)
-    if (!option || option === "Info") return await discordCommands.admin.debug.default(interaction,logm);
-    if (option === "WalCheckPoint") return await discordCommands.admin.debug.walcheckpoint(logm,interaction);
-    if (option === "Status") return await discordCommands.admin.debug.status(interaction,bds.isProcessAlive().alive,BSMVer,bds.BDSver,latestbackup.time,latestbackup.isfull)
-    if (option === "forceRestart") return await discordCommands.admin.debug.forceRestart(interaction);
-  }
-  // Update系コマンド
-  if (commandName === "update") {
-    const option = interaction.options.getString("option")
-    switch (option) {
-      case "startupdate": {
-        if (!config.update.Minecraft.enabled) return interaction.reply({content:"更新処理は無効になっています"}) 
+  // Debug類
+  if (commandName === "debug") {
+    const sub = interaction.options.getSubcommand();
+
+    if (sub === "walcheckpoint") {
+      const action = interaction.options.getString("mode")
+      if (!BSMAPI.db.WALCheckPointAllowedModes.includes(action)) return await interaction.reply({content:"許可されていないモードです。"})
+      await interaction.deferReply()
+      const start = Date.now()
+      const result = BSMAPI.db.WALCheckPoint(action)
+      const end = Date.now()
+      const embed = new discord.EmbedBuilder()
+      embed.setTitle("WalCheckPointの結果")
+      embed.setTimestamp(new Date())
+      embed.setColor(0x82ff2e)
+      embed.setDescription(`${((end-start)/1000).toFixed(3)}秒で終了`)
+      embed.addFields({name:"正常に完了したか",value:`${result.busy ? "True": "False"}`,inline:true})
+      embed.addFields({name:"WALファイルのページ数",value:`${result.checkpointed}`,inline:true})
+      embed.addFields({name:"書き戻したページ数",value:`${result.log}`,inline:true})
+      await interaction.editReply({embeds:[embed]})
+      return
+    }
+
+    // update
+    if (sub === "update") {
+      const action = interaction.options.getString("action")
+      if (action === "update") {
+        if (!config.update.Minecraft.enabled) return interaction.reply({content:"更新処理は無効になっています"});
         await interaction.deferReply()
-        const latestVersionList = await fetchBDS.getLatestVersion()
-        const latestVersion = latestVersionList[fetchBDS.getRunningOS()][`${config.update.Minecraft.isPreview?"Preview":"Release"}`].version
+        const updateInfo = await BSMAPI.BDS.CheckUpdate()
         const embed = new discord.EmbedBuilder()
         embed.setTimestamp(new Date())
 
         const button = new discord.ButtonBuilder()
           .setCustomId(`bdsUpdate_${Date.now() + 1000*60*5}_${interaction.user.id}`)
           .setLabel("アップデート")
-          .setStyle(discord.ButtonStyle.Primary);
+          .setStyle(discord.ButtonStyle.Danger);
         
-          if (bds.BDSver !== latestVersion) {
+          if (updateInfo.updatable) {
           embed.setTitle("更新しますか？")
-          embed.setDescription(`動作中:**${bds.BDSver}**\n更新可:**${latestVersion}**`)
+          embed.setDescription(`動作中:**${updateInfo.version}**\n更新可:**${updateInfo.latestVersion}**`)
           const row = new discord.ActionRowBuilder()
               .addComponents(button);
           await interaction.editReply({embeds:[embed],components:[row]})
@@ -1200,23 +1354,84 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
           embed.setTitle("アップデートがありません")
           await interaction.editReply({embeds:[embed]})
         }
-        break;
+        return
       }
-      case "checkupdate": {
+      // check
+      else if (action === "check") {
         await interaction.deferReply()
-        const latestVersionList = await fetchBDS.getLatestVersion()
-        const latestVersion = latestVersionList[fetchBDS.getRunningOS()][`${config.update.Minecraft.isPreview?"Preview":"Release"}`].version
+        const updateInfo = await BSMAPI.BDS.CheckUpdate()
         const embed = new discord.EmbedBuilder()
         embed.setTimestamp(new Date())
-        if (bds.BDSver !== latestVersion) {
+        if (updateInfo.updatable) {
           embed.setTitle("アップデートがあります")
-          embed.setDescription(`動作中:**${bds.BDSver}**\n更新可:**${latestVersion}**`)
+          embed.setDescription(`動作中:**${updateInfo.version}**\n更新可:**${updateInfo.latestVersion}**`)
         } else {
           embed.setTitle("アップデートがありません")
         }
         await interaction.editReply({embeds:[embed]})
-        break;
+        return
       }
+    }
+
+    // forcerestart
+    if (sub === "forcerestart") {
+      const embed = new discord.EmbedBuilder()
+      embed.setTimestamp(new Date())
+
+      const button = new discord.ButtonBuilder()
+        .setCustomId(`forceRestart_${Date.now() + 1000*60*5}_${interaction.user.id}`)
+        .setLabel("強制再起動を実行する")
+        .setStyle(discord.ButtonStyle.Danger);
+
+      embed.setTitle("強制再起動しますか？")
+      embed.setColor(0xff2e31)
+      embed.setTimestamp(new Date())
+      embed.setDescription(`強制再起動により、**ワールドデータが破損**したりしても開発者は責任を負えません。`)
+      const row = new discord.ActionRowBuilder()
+          .addComponents(button);
+      await interaction.reply({embeds:[embed],components:[row]})
+      return
+    }
+
+    // info
+    if (sub === "info") {
+      await interaction.deferReply()
+      const fetchTime = {start:Date.now(),end:null}
+      const info = await BSMAPI.getInfo()
+      const DBsize = await BSMAPI.db.getSize()
+      const updateInfo = await  BSMAPI.BDS.CheckUpdate()
+      const lastDBUpdate = BSMAPI.db.getLastUpdate()
+      const DBRecodeCount = BSMAPI.db.getRecordCount()
+    
+      const result = {...info,database:{size:DBsize,lastUpdate:lastDBUpdate,recodeCount:DBRecodeCount},latestBackup:latestbackup,updateInfo:updateInfo}
+      result.database.size.db = result.database.size.db / 1049000
+      result.database.size.wal = result.database.size.wal / 1049000
+      fetchTime.end = Date.now()
+      
+      const embed = new discord.EmbedBuilder()
+      embed.setTimestamp(new Date())
+      embed.setTitle("DebugInfo")
+      embed.setDescription(`\`${((fetchTime.end-fetchTime.start)/1000).toFixed(3)}秒\`で取得完了`)
+      embed.setColor(0xffea2e)
+
+      const blockeventsTime = result.database.lastUpdate.blockevents !== null ? ` <t:${(result.database.lastUpdate.blockevents/1000).toFixed(0)}:R>)` : `)`
+      const eventsTime = result.database.lastUpdate.events !== null ? ` <t:${(result.database.lastUpdate.events/1000).toFixed(0)}:R>)` : `)`
+      
+      embed.addFields({name:"BSMVersion",value:`v${result.BSMVer}`,inline:true},{name:"BDSVersion",value:`v${result.BDSVer}`,inline:true},{name:"Updatable(BDS)",value:`${result.updateInfo.updatable?"True":"Flase"}`,inline:true})
+      embed.addFields({name:"最終バックアップ",value:`<t:${(result.latestBackup.time/1000).toFixed(0)}:S> (${result.latestBackup.isfull ? "フル": "差分"})`,inline:true})
+      embed.addFields({name:"CPUPercent",value:`${result.cpu.percent}%`,inline:true},{name:"MEMPercent",value:`${result.memory.percent}%(${result.memory.free.toFixed(1)}GB/${result.memory.total.toFixed(1)}GB)`,inline:true})
+      
+      embed.addFields({name:"BlockEventsDB",value:`${result.database.recodeCount.blockevents}件 (${blockeventsTime}`,inline:true})
+      embed.addFields({name:"EventsDB",value:`${result.database.recodeCount.events}件 (${eventsTime}`,inline:true})
+      embed.addFields({name:"DBサイズ",value:`${result.database.size.db.toFixed(0)}MB (WAL:${result.database.size.wal.toFixed(0)}MB)`,inline:true})
+      
+      embed.addFields({name:"起動時間(BSM)",value:`<t:${((Date.now()/1000) - result.uptime).toFixed(0)}:R>`,inline:true})
+      embed.addFields({name:"NodeJSVersion",value:`${process.version}`,inline:true})
+      embed.addFields({name:"IsAliveBDS",value:`${bds.started ? ":green_circle:":":red_circle:"}`,inline:true})
+      
+      
+
+      interaction.editReply({embeds:[embed]})
     }
   }
 })

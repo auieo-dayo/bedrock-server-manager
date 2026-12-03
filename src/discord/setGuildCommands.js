@@ -64,7 +64,7 @@ export const commandlist = [
                 type: ApplicationCommandOptionType.Subcommand,
                 options: [
                     {
-                        name: type,
+                        name: "type",
                         description: "バックアップのタイプ",
                         type: ApplicationCommandOptionType.String,
                         required:true,
@@ -135,11 +135,6 @@ export const commandlist = [
                 description: "ブロックで絞り込み",
                 type: ApplicationCommandOptionType.String,
                 autocomplete:true
-            },
-            {
-                name: "dontskiptntlog",
-                description: "TNTログをスキップしない",
-                type: ApplicationCommandOptionType.Boolean
             }
         ]
     },
@@ -157,24 +152,24 @@ export const commandlist = [
                         name: "mode",
                         description: "WalCheckpointのモード",
                         type: ApplicationCommandOptionType.String,
-                        autocomplete: true
+                        autocomplete: true,
+                        required:true
                     }
                 ]
             },
             {
                 name: "update",
                 description: "アップデート系操作",
-                type: ApplicationCommandOptionType.SubcommandGroup,
+                type: ApplicationCommandOptionType.Subcommand,
                 options: [
                     {
-                        name: "check",
-                        description: "アップデートをチェック",
-                        type: ApplicationCommandOptionType.Subcommand
-                    },
-                    {
-                        name: "startupdate",
-                        description: "アップデートを開始",
-                        type: ApplicationCommandOptionType.Subcommand
+                        name:"action",
+                        description: "操作",
+                        type: ApplicationCommandOptionType.String,
+                        choices: [
+                            {name:"アップデートのチェック",value:"check"},
+                            {name:"アップデートを実行",value:"update"}
+                        ]
                     }
                 ]
             },

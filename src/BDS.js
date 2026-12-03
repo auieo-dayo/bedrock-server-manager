@@ -21,8 +21,8 @@ class BDS {
         }
         this.BDS_path = BDS_path
         this.BDS_file = BDS_file
+        this.started = false
         if (start) {
-            this.started = true
             this.__start(this.BDS_path,this.BDS_file)
         }
     }

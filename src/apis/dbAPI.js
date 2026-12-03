@@ -11,6 +11,7 @@ class dbAPI {
      */
     constructor(LogManager) {
         this.LogManager = LogManager
+        this.WALCheckPointAllowedModes = ["PASSIVE","RESTART","TRUNCATE"]
     }
 
     async getSize() {
@@ -21,11 +22,13 @@ class dbAPI {
     }
 
     getRecordCount() {
+        /**@type {{events:number,blockevents:number}} */
         const result = {}
-        const tables = this.LogManager.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';").all()
+        // this.LogManager.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';").all()
+        const tables = ["events","blockevents"]
         for (const table of tables) {
-            const count = this.LogManager.db.prepare(`SELECT COUNT(*) AS count FROM ${table.name}`).get()
-            result[table.name] = count.count
+            const count = this.LogManager.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()
+            result[table] = count.count
         }
         return result
     }
@@ -39,16 +42,15 @@ class dbAPI {
      * @param {"PASSIVE"|"RESTART"|"TRUNCATE"|undefined} mode 
      */
     WALCheckPoint(mode="PASSIVE") {
-        if (!["PASSIVE","RESTART","TRUNCATE"].includes(mode)) throw new Error("DB WALCheckPoint API Validation Error")
-        const res = this.LogManager.db.pragma(`PRAGMA wal_checkpoint(${mode})`)
+        if (!this.WALCheckPointAllowedModes.includes(mode)) throw new Error("DB WALCheckPoint API Validation Error")
+        const res = this.LogManager.db.pragma(`wal_checkpoint(${mode})`)
         const result = {
-            busy: res[0].busy === 1 ? true : false,
+            busy: res[0].busy === 0 ? true : false,
             log: res[0].log,
             checkpointed: res[0].checkpointed
         }
         return result
     }
-
 }
 
 export default dbAPI

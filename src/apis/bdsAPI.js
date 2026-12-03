@@ -22,10 +22,14 @@ class bdsAPI {
     }
 
     forceRestart() {
-      this.BDSManager.bds.once("close",()=>{
-        this.BDSManager.restart()
-      })
-      this.BDSManager.forceExit("SIGKILL")
+        if (this.BDSManager.started) {
+            this.BDSManager.bds.once("close",()=>{
+                this.BDSManager.restart()
+            })
+            this.BDSManager.forceExit("SIGKILL")
+        } else {
+            this.BDSManager.restart()
+        }
     }
 
     async CheckUpdate() {
@@ -59,19 +63,24 @@ class bdsAPI {
                 this.JobManager.middleJob(jobID,false,"ExitingBDS")
 
                 const onClose = async() =>{
-                    this.JobManager.middleJob(jobID,false,"Fetch and Extracting BDS")
-                    
-                    this.BDSManager.off("close",onClose)
-                    await this.fetchBDS.fetchBDS(this.configManager.update.Minecraft.isPreview,this.fetchBDS.getRunningOS(),await this.fetchBDS.getLatestVersion())
-                    
-                    this.JobManager.middleJob(jobID,false,"Init BDS")
-                    await this.utils.syncEnv()
-                    await this.utils.setModuleConfig()
-                    await this.utils.addon_copy()
+                    try {
+                        this.JobManager.middleJob(jobID,false,"Fetch and Extracting BDS")
+                        
+                        this.BDSManager.off("close",onClose)
+                        await this.fetchBDS.fetchBDS(this.configManager.update.Minecraft.isPreview,this.fetchBDS.getRunningOS(),await this.fetchBDS.getLatestVersion())
+                        
+                        this.JobManager.middleJob(jobID,false,"Init BDS")
+                        await this.utils.syncEnv()
+                        await this.utils.setModuleConfig()
+                        await this.utils.addon_copy()
 
 
-                    this.BDSManager.restart()
-                    this.JobManager.endJob(jobID,false,{version:updateInfo.latestVersion},"Restarting BDS")
+                        this.BDSManager.restart()
+                        this.JobManager.endJob(jobID,false,{version:updateInfo.latestVersion},"Restarting BDS")
+                    } catch(e) {
+                        this.JobManager.endJob(jobID,true,e)
+                        throw e
+                    }
                 }
                 this.BDSManager.on("close",onClose)
                 this.BDSManager.exit()

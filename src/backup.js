@@ -476,7 +476,7 @@ class Backup {
             const worldspath = path.join(this.BDS, "worlds");
             const restorePath = path.join(worldspath,`${this.worldname}_tmp`);
             try {
-                await fs.rename(path.join(worldspath,this.worldname),path.join(worldspath,`${this.worldname}_old_${Date.now()}`))
+                await fs.remove(path.join(worldspath,this.worldname))
             } catch(e){console.warn(e)}
 
             // // 一旦消す

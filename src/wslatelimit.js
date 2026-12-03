@@ -7,7 +7,7 @@ class limit {
 
         setInterval(()=>{
             for (const [ip,timestamp] of this.requests.entries()) {
-                if (Date.now() - timestamp > this.ms) this.requests.delete(ip)
+                if (Date.now() - timestamp.at(-1) > this.ms) this.requests.delete(ip)
             }
         },1000*60*10)
     }

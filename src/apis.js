@@ -102,6 +102,7 @@ class API {
         /**@type {{type:string,playername:string,iserr:boolean,data:{dimension:string,location:{x:number,y:number,z:number},hp:{now:number,max:number},gamemode:string,mainhand:string},jobID:string}} */
         const result = await new Promise((resolve,reject)=>{
             const id = setTimeout(()=>{
+                this.JobManager.off("endJob",onEndJob)
                 reject(new Error("Get PlayerInfo Timeout."))
             },1000*15)
             const onEndJob = (jobid,__isfailed,result)=>{
@@ -215,10 +216,11 @@ class API {
             if (!Object.values(LoggerType.blockevents.actiontype).includes(value)) {
                 throw new Error("BlockEvent API Validation Error")
             }
-            // 最初かつブロックフィルターがあるなら
+            // 最初かつブロックフィルターかプレイヤーフィルターあるなら
             if (i === 0 && (((filter.player?.length) >= 1) || ((filter.block?.length) >= 1))) {
                 conditions.push(`AND`)
             }
+
 
             // 最初かつ2種以上あるなら
             if (i === 0 && arr.length >=2) {
@@ -232,6 +234,11 @@ class API {
             else if (arr.length-1 === i && arr.length >= 2) {
                 conditions.push("OR actiontype = ? )")
             }
+            // それ以外なら
+            else {
+                conditions.push("actiontype = ?")
+            }
+
             params.push(value)
         })
 
@@ -241,8 +248,8 @@ class API {
                 throw new Error("BlockEvent API Validation Error")
             }
             
-            // イベントの種類のフィルターがあるなら
-            if ((filter.actiontype?.length) >= 1) {
+            // どれかの種類のフィルターがあるなら
+            if ((((filter.player?.length) >= 1) || ((filter.block?.length) >= 1)) || (filter.actiontype?.length) >= 1) {
                 conditions.push(`AND`)
             }
 
@@ -251,6 +258,7 @@ class API {
         }
 
         const SQL = `SELECT * FROM blockevents ${conditions.length !== 0?"WHERE ":""}${conditions.join(" ")} ORDER BY time DESC LIMIT ?`
+        console.log(SQL)
         params.push(limit)
 
         /**@type {{time:number,actiontype:number,player:string,typeid:string,dimension:string,x:number,y:number,z:number}[]|undefined[]} */

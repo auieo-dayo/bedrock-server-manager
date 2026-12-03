@@ -1275,12 +1275,13 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
   if (commandName === "blockevent") {
     let limit = 19
 
-    const type = interaction.options.getInteger("type")
+    const type = interaction.options.getString("type")
     const player = interaction.options.getString("player")
     const block = interaction.options.getString("block")
 
+    
     const filter = {}
-    if (type) filter.actiontype = [type]; else filter.actiontype = [Logger.Types.blockevents.actiontype.BreakBlock,Logger.Types.blockevents.actiontype.PlaceBlock]
+    if (type) filter.actiontype = [Logger.Types.blockevents.actiontype[type]]; else filter.actiontype = [Logger.Types.blockevents.actiontype.BreakBlock,Logger.Types.blockevents.actiontype.PlaceBlock]
     if (player) filter.player = [player];
     if (block) filter.block = [block];
     

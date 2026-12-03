@@ -118,11 +118,11 @@ export const commandlist = [
             {
                 name: "type",
                 description: "イベントタイプで絞り込み",
-                type: ApplicationCommandOptionType.Integer,
+                type: ApplicationCommandOptionType.String,
                 choices: [
-                    {name: "設置",value: 0},
-                    {name: "破壊",value: 1},
-                    {name: "爆発による破壊",value: 2}
+                    {name: "設置",value: "PlaceBlock"},
+                    {name: "破壊",value: "BreakBlock"},
+                    {name: "爆発による破壊",value: "ExplodeBlock"}
                 ],
             },
             {

@@ -1,539 +1,182 @@
 # API ドキュメント
 
-## 1. `/api/getlog`
+Web API は `config/config.js` の `webUi.port`（既定値 `3000`）で公開されます。全体に 1 分あたり最大 200 リクエストのレート制限があり、`webUi.basicAuth.enable` が有効なら Basic 認証が必要です。
 
-### 概要
+## エンドポイント一覧
 
-サーバーログを取得する。
+| メソッド | パス | 説明 |
+| --- | --- | --- |
+| `GET` | `/api/logs` | サーバーログ |
+| `GET` | `/api/onlinelist` | オンラインプレイヤー |
+| `GET` | `/api/player/:playername/info` | 接続中プレイヤーの詳細 |
+| `GET` | `/api/player/:playername/deaths` | プレイヤーの死亡ログ |
+| `GET` | `/api/player/:playername/lastlogout` | 最終ログアウト情報 |
+| `GET` | `/api/player/:playername/isbanned` | BAN状態 |
+| `POST` | `/api/ban/ban` | BAN登録 |
+| `GET` | `/api/ban/list` | BAN一覧 |
+| `POST` | `/api/ban/pardon` | BAN解除 |
+| `POST` | `/api/backup/backup` | バックアップ開始 |
+| `POST` | `/api/backup/restore` | バックアップ復元開始 |
+| `POST` | `/api/backup/export` | バックアップ書き出し開始 |
+| `GET` | `/api/backup/list` | バックアップ一覧 |
+| `GET` | `/api/blockevents` | ブロックイベントログ |
+| `POST` | `/api/debug/walcheckpoint` | SQLite WALチェックポイント |
+| `POST` | `/api/debug/server/forcerestart` | 強制再起動確認トークン発行 |
+| `POST` | `/api/debug/server/forcerestart/confirm` | 強制再起動実行 |
+| `GET` | `/api/debug/server/checkupdate` | BDS更新確認 |
+| `POST` | `/api/debug/server/update` | BDS更新確認トークン発行 |
+| `POST` | `/api/debug/server/update/confirm` | BDS更新開始 |
+| `GET` | `/api/debug/info` | BSM・DBデバッグ情報 |
+| `GET` | `/api/jobs/:jobid` | 非同期ジョブ状態 |
+| `GET` | `/api/getwstoken` | WebSocket接続トークン発行 |
+| `POST` | `/api/bds/send` | BDSアドオンからの内部イベント受信（ループバック限定） |
+| `GET` | `/temp/ExportBackup/:file` | エクスポート済みZIP取得 |
 
-### メソッド
+JSONを送る `POST` リクエストには `Content-Type: application/json` を指定します。
 
-`GET`
+## ログとプレイヤー
 
-### オプション(クエリパラメータ指定)
+### `GET /api/logs?limit=250`
 
-| パラメータ | 型     | 説明                                                                   |
-| --------- | ------ | ---------------------------------------------------------------------  |
-| `l`       | number | ログ取得の最大件数(デフォルト:300 最大値:1000)                            |
+`limit` は取得件数です。省略時は `250`、1〜1999以外の値も `250` に戻ります。新しいログから順に返します。各レコードにはDB由来の `id`, `time`, `type`, `player`, `message`, `metadata` などが含まれ、`type` は名前に変換されます。チャットログには `message` と表示用の `data` が追加されます。
 
-### レスポンス例
+### `GET /api/onlinelist`
 
-```json
-[
+オンラインプレイヤーの配列を返します。各要素には `name`, `xuid`, `joined`（参加時刻、UNIXミリ秒）が含まれます。
 
-  {
-    "type": "BDS",
-    "data": "[2026-08-14 19:10:59:142 INFO] Server started.",
-    "time": 1766216088127
-  },
-  {
-    "data": "Player1",
-    "type": "PlayerJoin",
-    "time": 1766216098127
-  },
-  {
-    "type": "chat",
-    "data": "[D]Hoge:hello world",
-    "time": 1766216108127,
-    "player": "Hoge",
-    "message": "hello world",
-    "source": "Discord"
-  },
-  {
-    "type": "chat",
-    "data": "Player1:hello world",
-    "time": 1766216118127,
-    "player": "Player1",
-    "message": "hello world",
-    "source": "Minecraft"
-  },
-  {
-    "type": "death",
-    "data": "Player1(void())",
-    "time": 1766216128127,
-    "player": "Player1",
-    "reason": "void()",
-    "location": {
-      "z": 0,
-      "y": 0,
-      "x": 0
-    },
-    "dimension": "minecraft:the_end"
-  },
-  {
-    "type": "server",
-    "data": "BackupSuccessful(diff)(4.98 Seconds)",
-    "time": 1766216138127
-  }
-]
-```
+### `GET /api/player/:playername/info`
 
-*  取得したログは、日時の昇順（古い → 新しい）で返されます。
+接続中プレイヤーの情報をBDSから取得します。成功時の応答には要求情報 `playername`, `jobID`, `type`, `iserr` と、`data`（`dimension`, `location`, `hp`, `gamemode`, `mainhand`）が含まれます。BDS応答待ちは最大15秒です。
 
-### フィールド
+- `404`: プレイヤーがオンラインでない、または情報が見つからない
+- `400`: 入力検証エラー
+- `504`: BDS応答タイムアウト
 
-| フィールド  | 型      | 説明                                                                      |
-| ------ | ------ | ----------------------------------------------------------------------- |
-| `data` | string | ログ内容。テキスト形式。                                                            |
-| `type` | string | ログの種類。`chat`, `death`, `PlayerJoin`, `PlayerLeave`, `BDS`, `server`, `cmd` など。 |
-| `time` | number | UNIXタイムスタンプ。                                                            |
+### `GET /api/player/:playername/deaths?limit=10`
 
----
+死亡ログを新しい順で返します。`limit` の既定値は `10`。1〜499以外は `10` に戻ります。各要素には `time`, `type`, `player`, `message`, `metadata` が含まれ、`metadata` には死亡理由・座標・ディメンションが入ります。対象ログがなければ `404` です。
 
-## 2. `/api/nowonline`
+### `GET /api/player/:playername/lastlogout`
 
-### 概要
+最終ログアウト情報を返します。応答は `{ "success": true, "playername": "Player1", "logoutTime": 0, "location": {"x":"0","y":"0","z":"0"}, "dimension":"minecraft:overworld" }` の形式です。記録がなければ `{ "success": false, "playername": "Player1" }` を返します。
 
-現在サーバーに接続中のプレイヤー一覧を取得する。
+### `GET /api/player/:playername/isbanned`
 
-### メソッド
+プレイヤーのBAN情報を返します。応答形式は `src/apis/banAPI.js` の `isBanned()` が返す値です。
 
-`GET`
+## BAN管理
 
-### レスポンス例
+### `POST /api/ban/ban`
 
 ```json
-[
-  {
-    "name": "Player1",
-    "xuid": 2535430894533979
-  },
-  {
-    "name": "Player2",
-    "xuid": 2535469401581741
-  }
-]
+{"playername":"Player1","reason":"rule violation","expiredtime":24,"author":"admin"}
 ```
 
-### フィールド
+`playername`, `reason`, `author` を指定します。`expiredtime` は任意のBAN期間（時間）です。成功時は `{"success":true}`、入力エラー時は `400` を返します。
 
-| フィールド  | 型      | 説明         |
-| ------ | ------ | ---------- |
-| `name` | string | プレイヤー名。    |
-| `xuid` | number | プレイヤー固有ID。 |
+### `GET /api/ban/list`
 
----
+BAN一覧を返します。
 
-## 3. `/api/info`
-
-### 概要
-
-サーバー情報やBDS情報を取得する。
-
-### メソッド
-
-`GET`
-
-### レスポンス例
+### `POST /api/ban/pardon`
 
 ```json
-{
-  "BDS": {
-    "servername": "MyServer",
-    "levelname": "world",
-    "gamemode": "survival",
-    "difficulty": "normal",
-    "player": {
-      "max": 10,
-      "now": 2
-    },
-    "version": "1.21.131.1"
-  },
-  "server": {
-    "mem": {
-      "free": 7.5,
-      "total": 16,
-      "per": 53.125
-    },
-    "cpu": {
-      "per": 12.3
-    }
-  }
-}
+{"playername":"Player1"}
 ```
 
-### フィールド
+対象プレイヤーのBANを解除し、解除結果を返します。
 
-| フィールド              | 型      | 説明              |
-| ------------------ | ------ | --------------- |
-| `BDS`              | object | Minecraftサーバー情報 |
-| `BDS.servername`   | string | サーバー名           |
-| `BDS.levelname`    | string | ワールド名           |
-| `BDS.gamemode`     | string | ゲームモード          |
-| `BDS.difficulty`   | string | 難易度             |
-| `BDS.player.max`   | number | 最大プレイヤー数        |
-| `BDS.player.now`   | number | 現在接続中のプレイヤー数    |
-| `BDS.version`      | string | BDSのバージョン       |
-| `server.mem.free`  | number | 空きメモリ(GB)       |
-| `server.mem.total` | number | 総メモリ(GB)        |
-| `server.mem.per`   | number | メモリ使用率(%)       |
-| `server.cpu.per`   | number | CPU使用率(%)       |
+## バックアップ
 
----
-
-## 4. `/api/backuplist`
-
-### 概要
-
-サーバーのバックアップ一覧を取得する。
-
-### メソッド
-
-`GET`
-
-### レスポンス例
+### `POST /api/backup/backup`
 
 ```json
-{
-  "allbackup": 77,
-  "today": 77,
-  "todaybackuplist": [
-    {
-      "fullpath": "2025/12/20/10-27-39",
-      "date": {
-        "yyyy": 2025,
-        "MM": 12,
-        "dd": 20,
-        "hh": 10,
-        "mm": 27,
-        "ss": 39
-      },
-      "fullpathja": "2025年12月20日 10時27分39秒",
-      "full": false
-    },
-    {
-      "fullpath": "2025/12/20/23-36-49_FULL",
-      "date": {
-        "yyyy": 2025,
-        "MM": 12,
-        "dd": 20,
-        "hh": 23,
-        "mm": 36,
-        "ss": 49
-      },
-      "fullpathja": "2025年12月20日 23時36分49秒 (FULL)",
-      "full": true
-    }
-  ]
-}
+{"fullbackup":true}
 ```
 
-### フィールド
+`fullbackup` が `true` ならフルバックアップ、それ以外は差分バックアップです。処理開始時に `202 Accepted` と `{"jobID":"..."}` を返します。
 
-| フィールド                          | 型       | 説明             |
-| ------------------------------ | ------- | -------------- |
-| `allbackup`                    | number  | 全バックアップ件数      |
-| `today`                        | number  | 今日のバックアップ件数    |
-| `todaybackuplist`              | array   | 今日のバックアップ詳細リスト |
-| `todaybackuplist[].fullpath`   | string  | バックアップフォルダパス   |
-| `todaybackuplist[].date`       | object  | バックアップ日時       |
-| `todaybackuplist[].date.yyyy`  | number  | 年              |
-| `todaybackuplist[].date.MM`    | number  | 月              |
-| `todaybackuplist[].date.dd`    | number  | 日              |
-| `todaybackuplist[].date.hh`    | number  | 時              |
-| `todaybackuplist[].date.mm`    | number  | 分              |
-| `todaybackuplist[].date.ss`    | number  | 秒              |
-| `todaybackuplist[].fullpathja` | string  | 日本語表記の日時       |
-| `todaybackuplist[].full`       | boolean | フルバックアップかどうか   |
-
----
-
-## 5. `/api/blockevents`
-
-### 概要
-
-プレイヤーによるブロック設置・破壊イベントのログを取得する。クエリパラメータでフィルタリング可能。
-
-### メソッド
-
-`GET`
-
-### クエリパラメータ
-
-| パラメータ     | 型      | 説明                                      | 例            |
-| --------- | ------ | --------------------------------------- | ------------ |
-| `actiontype` | string | イベントのタイプ（`place` 設置 / `break` 破壊 / `explode` 爆発による破壊） | `actiontype=place` |
-| `player`  | string | プレイヤー名でフィルタ                         | `player=Player1` |
-| `block`   | string | ブロックID でフィルタ（例: `minecraft:stone`）| `block=minecraft:stone` |
-| `minutes` | number | 指定時間内のイベントを取得（分単位）               | `minutes=60` |
-
-### レスポンス例
+### `POST /api/backup/restore`
 
 ```json
-[
-  {
-    "time": 1766216088127,
-    "action": 0,
-    "dimension": "minecraft:overworld",
-    "location": {
-      "x": 123,
-      "y": 64,
-      "z": 456
-    },
-    "block": "minecraft:stone",
-    "player": "Player1"
-  },
-  {
-    "time": 1766216090127,
-    "action": 1,
-    "dimension": "minecraft:overworld",
-    "location": {
-      "x": 123,
-      "y": 63,
-      "z": 456
-    },
-    "block": "minecraft:dirt",
-    "player": "Player1"
-  }
-]
+{"target":1766250000000}
 ```
 
-### フィールド
+`target` に復元対象バックアップの識別値を指定します。開始時に `202` と `jobID` を返します。復元中はBDSが停止・再起動します。
 
-| フィールド     | 型      | 説明                        |
-| --------- | ------ | ------------------------- |
-| `time`    | number | UNIXタイムスタンプ（ミリ秒）      |
-| `action`  | number | `0` = 設置、`1` = 破壊、`2` = 爆発による破壊        |
-| `dimension` | string | ディメンション（例: `minecraft:overworld`) |
-| `location` | object | ブロックの座標                 |
-| `location.x` | number | X 座標                    |
-| `location.y` | number | Y 座標                    |
-| `location.z` | number | Z 座標                    |
-| `block`   | string | ブロックID（例: `minecraft:stone`） |
-| `player`  | string | プレイヤー名                  |
+### `POST /api/backup/export`
 
-### 制限
+`{"target":1766250000000}` のように対象を指定します。開始時に `202` と `jobID` を返します。ジョブ完了後、結果の `path` から `/temp/ExportBackup/:file` にアクセスしてZIPを取得できます。
 
-- 最大 50 件までのイベントが返される
-- 複数条件での AND 検索に対応
-- タイムスタンプは直近のイベントから順に返される
+### `GET /api/backup/list?includeAllBackups=true`
 
----
+バックアップ一覧を返します。既定では本日の一覧を含む通常の一覧です。`includeAllBackups` クエリを指定すると全件を含めます。
 
-## 5. `/api/dashboard`
+## ブロックイベント
 
-### 概要
+### `GET /api/blockevents`
 
-ダッシュボード用に、サーバー情報、オンラインプレイヤー、バックアップリストをまとめて取得する。
+| クエリ | 説明 |
+| --- | --- |
+| `limit` | 取得件数。既定値 `500`、1〜2999以外は `500`。 |
+| `block` | ブロックID。複数指定可（`?block=minecraft:stone&block=minecraft:dirt`）。 |
+| `player` | プレイヤー名。複数指定可。 |
+| `actiontype` | 数値のイベント種別。複数指定可。`0` 設置、`1` 破壊、`2` 爆発破壊。 |
+| `period[from]`, `period[to]` | UNIXミリ秒の開始・終了時刻。両方を指定。 |
 
-### メソッド
+結果は `time` の降順です。各要素は `time`, `actiontype`, `player`, `typeid`, `dimension`, `x`, `y`, `z` を持ちます。複数値の同一フィールド内は OR、異なるフィールド間は AND 条件です。
 
-`GET`
+例: `/api/blockevents?actiontype=0&actiontype=1&player=Player1&limit=100`
 
-### レスポンス例
+## デバッグ操作
+
+### `POST /api/debug/walcheckpoint`
 
 ```json
-{
-  "info": {
-    "BDS": {
-      "servername": "MyServer",
-      "levelname": "world",
-      "gamemode": "survival",
-      "difficulty": "normal",
-      "player": {
-        "max": 10,
-        "now": 2
-      },
-      "version": "1.21.131.1"
-    },
-    "server": {
-      "mem": {
-        "free": 7.5,
-        "total": 16,
-        "per": 53.125
-      },
-      "cpu": {
-        "per": 12.3
-      }
-    }
-  },
-  "onlines": [
-    {
-      "name": "Player1",
-      "xuid": 2535430894533979
-    },
-    {
-      "name": "Player2",
-      "xuid": 2535469401581741
-    }
-  ],
-  "backups": {
-    "allbackup": 77,
-    "today": 77,
-    "todaybackuplist": [...]
-  }
-}
+{"mode":"PASSIVE"}
 ```
 
-### フィールド
+`mode` は `PASSIVE`（省略時の既定値）、`RESTART`, `TRUNCATE` のいずれかです。結果に `busy`, `log`, `checkpointed` が含まれます。
 
-| フィールド    | 型     | 説明                      |
-| ------- | ----- | ----------------------- |
-| `info`  | object | `/api/info` と同じ形式      |
-| `onlines` | array | `/api/nowonline` と同じ形式 |
-| `backups` | object | `/api/backuplist` と同じ形式 |
+### 再起動・更新の確認トークン
 
----
-
-## 6. `/api/getwstoken`
-
-### 概要
-
-WebSocket接続時に使用するトークンを取得する。
-
-### メソッド
-
-`GET`
-
-### レスポンス例
+強制再起動は `POST /api/debug/server/forcerestart`、更新は `POST /api/debug/server/update` で開始確認トークンを発行します。応答の `token` を次の確認用エンドポイントへJSONで渡してください。
 
 ```json
-{
-  "token": "abcd1234-efgh5678-ijkl9012"
-}
+{"token":"発行されたトークン"}
 ```
 
-### フィールド
+- 再起動実行: `POST /api/debug/server/forcerestart/confirm`
+- 更新開始: `POST /api/debug/server/update/confirm`（開始時 `202` と `jobID`）
 
-| フィールド | 型     | 説明                         |
-| ----- | ----- | -------------------------- |
-| `token` | string | WebSocket接続に使用するトークン文字列 |
+トークンは発行後5分で失効し、確認に一度使うと無効になります。無効または期限切れは `401`、トークン未指定は `400` です。
 
-### 使用方法
-
-取得したトークンを使用してWebSocket接続時に以下のように指定します：
-
-```
-ws://localhost:3000/ws?token=<取得したトークン>
-```
-
----
-
-## 7. `/api/getbdspw`
-
-### 概要
-
-BDSアドオンからサーバーに送信するデータを認証する際に使用するパスワードを取得する。
-
-### メソッド
-
-`GET`
-
-### レスポンス例
+### `GET /api/debug/server/checkupdate`
 
 ```json
-{
-  "password": "unique-password-string-1234567890"
-}
+{"updatable":true,"version":"現在のバージョン","latestVersion":"最新バージョン"}
 ```
 
-### フィールド
+### `GET /api/debug/info`
 
-| フィールド    | 型     | 説明                              |
-| ------- | ----- | ------------------------------- |
-| `password` | string | BDS送信用パスワード（Basic Auth用） |
+サーバー情報（`BDSVer`, `BSMVer`, `cpu`, `memory`, `uptime`）に、`database`（DBサイズ、最終更新時刻、テーブル別件数）と `latestBackup` を加えたオブジェクトを返します。
 
-### 注記
+## ジョブ状態とエクスポート
 
-- このエンドポイントは `127.0.0.1` および `::1` からのアクセスのみ許可されます
-- 取得したパスワードはBDSアドオンの `/api/bds/send` エンドポイント認証に使用されます
+### `GET /api/jobs/:jobid`
 
----
+非同期ジョブの現在値を返します。オブジェクトの主なフィールドは `jobType`, `id`, `ended`, `isfailed`, `result`, `updateAt` です。進行中は `message` が設定される場合があります。存在しないIDは `undefined` 相当の応答になります。
 
-## 8. `/api/backup/export`
+### `GET /temp/ExportBackup/:file`
 
-### 概要
+完了したエクスポートジョブに紐づくファイルだけを返します。無効なファイル名や存在しないファイルは `400` です。
 
-バックアップのエクスポート処理を開始し、ジョブIDを返す。
+## WebSocketトークン
 
-### メソッド
-
-`POST`
-
-### リクエストボディ
+### `GET /api/getwstoken`
 
 ```json
-{
-  "target": "2025-12-20T23:36:49.000Z"
-}
+{"token":"ワンタイムトークン"}
 ```
 
-### フィールド
-
-| フィールド | 型 | 説明 |
-| ----- | ----- | ---------------------------- |
-| `target` | string | エクスポート対象のバックアップ日時（ISO文字列、UNIXタイムスタンプなど） |
-
-### レスポンス例
-
-```json
-{
-  "jobid": "9d0f6b7a-7f7d-4d72-aee2-3d4d6d2ea0f4"
-}
-```
-
----
-
-## 9. `/api/jobs/:jobid`
-
-### 概要
-
-バックアップエクスポートなどのジョブ状態を取得する。
-
-### メソッド
-
-`GET`
-
-### パスパラメータ
-
-| パラメータ | 型 | 説明 |
-| ----- | ----- | -------------------- |
-| `jobid` | string | ジョブID |
-
-### レスポンス例
-
-```json
-{
-  "jobType": "BackupExport",
-  "id": "9d0f6b7a-7f7d-4d72-aee2-3d4d6d2ea0f4",
-  "ended": false,
-  "isfailed": false,
-  "result": {
-    "path": ""
-  }
-}
-```
-
-### フィールド
-
-| フィールド | 型 | 説明 |
-| ----- | ----- | -------------------- |
-| `jobType` | string | ジョブ種別 |
-| `id` | string | ジョブID |
-| `ended` | boolean | 終了済みかどうか |
-| `isfailed` | boolean | 失敗したかどうか |
-| `result` | object | 実行結果の情報 |
-
----
-
-## 10. `/temp/ExportBackup/:file`
-
-### 概要
-
-バックアップエクスポートで生成したZIPファイルをダウンロードする。
-
-### メソッド
-
-`GET`
-
-### パスパラメータ
-
-| パラメータ | 型 | 説明 |
-| ----- | ----- | -------------------- |
-| `file` | string | 生成済みZIPファイル名 |
-
-### 使用方法
-
-```text
-/temp/ExportBackup/1730000000000-2025-12-20-23-36-49.zip
-```
+トークンは発行から60秒で失効し、WebSocket接続に1回使用すると無効になります。接続方法とイベント形式は[WebSocketドキュメント](Websocket.md)を参照してください。

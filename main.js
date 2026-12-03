@@ -337,7 +337,7 @@ const BSMAPI = new BsmAPI(logm,onlinePlayer,JobManager,bds,bm,backup,BSMVer,conf
 async function sendCPUUsage() {
   if ([...wss.clients.values()].filter((ws)=>ws.readyState === WebSocket.OPEN).length !== 0) {
     const info = await BSMAPI.getInfo()
-    WSbroadcast({cpuPercent:info.cpu.percent,memory:{percent:info.memory.percent,free:info.memory.free.toFixed(2),total:info.memory.total.toFixed(2)}})
+    WSbroadcast({type:"liveInfo",cpuPercent:info.cpu.percent,memory:{percent:info.memory.percent,free:info.memory.free.toFixed(2),total:info.memory.total.toFixed(2)}})
   };
   setTimeout(sendCPUUsage,1000*3)
 }

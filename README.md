@@ -67,93 +67,27 @@ npm start
 
 デフォルトでは WebUI は `config.js` の `webUi.port`（デフォルト 3000）で起動します。
 
-## Discord コマンド
+## Discord スラッシュコマンド
 
-Discord Bot用のトークン等 を設定すると、以下のアプリケーションコマンド（スラッシュコマンド）が使用可能になります。
+Discord Botを有効にしてBotトークンとギルドIDを設定すると、ギルドに以下のアプリケーションコマンドが登録されます。`/pl` はチャット通知チャンネルまたは管理者チャンネルで使用できます。その他はDiscordのAdministrator権限が必要で、管理者チャンネルで実行してください。
 
+| コマンド | 用途 |
+| --- | --- |
+| `/pl` | オンラインプレイヤー一覧 |
+| `/playerinfo gamertag:<名前>` | プレイヤー情報（`toAdmin.playerInfo.enabled` が有効な場合） |
+| `/playerdeath gamertag:<名前> [limit:<件数>]` | 死亡ログ（既定10件、最大19件。`toAdmin.deathInfo.enabled` が有効な場合） |
+| `/log [limit:<件数>]` | BDSログ（既定10件、最大30件） |
+| `/blockevent [type] [player] [block]` | ブロックイベントを絞り込み。blockは自動補完対応 |
+| `/backup backup type:<種類>` | 差分またはフルバックアップを実行 |
+| `/backup restore target:<バックアップ>` | バックアップから復元（自動補完対応） |
+| `/backup export target:<バックアップ>` | バックアップをZIPにエクスポート（自動補完対応） |
+| `/backup list` | 本日のバックアップ一覧 |
+| `/debug info` | BSM/BDS、CPU/メモリ、DB、最終バックアップなどの情報 |
+| `/debug walcheckpoint mode:<モード>` | SQLite WALチェックポイント（`PASSIVE`, `RESTART`, `TRUNCATE`） |
+| `/debug update action:<操作>` | BDS更新確認、または確認ボタンを表示して更新開始 |
+| `/debug forcerestart` | 確認ボタンを表示してBDSを強制再起動 |
 
-### チャットチャンネル用コマンド
-
-#### `/pl` - プレイヤーリスト表示
-現在オンラインのプレイヤー一覧を表示します。
-
-### 管理者チャンネル用コマンド
-
-#### `/p <gamertag>` - プレイヤー情報取得
-指定したプレイヤーの情報を取得します。
-- **例**: `/p Player1`
-
-#### `/d <gamertag>` - 死亡ログ取得
-指定したプレイヤーの直近10件の死亡ログを取得します。
-- **例**: `/d Player1`
-
-#### `/ban` - BAN管理
-プレイヤーのBAN操作を行います。
-
-**サブコマンド:**
-- **ban `<gamertag>` `<reason>` [expired]** - プレイヤーをBANします
-  - `gamertag`: 対象プレイヤーのゲーマータグ
-  - `reason`: BAN理由
-  - `expired` (オプション): BAN期間（時間）
-
-- **isbanned `<gamertag>`** - プレイヤーがBANされているか確認
-
-- **list** - BANリストを表示
-
-- **pardon `<gamertag>`** - プレイヤーのBANを解除
-
-#### `/backup` - バックアップ操作
-サーバーのバックアップを管理します。
-
-**サブコマンド:**
-- **backup [isfull]** - バックアップを実行
-  - `isfull` (オプション): true でフルバックアップ（デフォルト: 差分バックアップ）
-
-- **restore `<target>`** - バックアップから復元（サーバーが一度停止します）
-  - `target`: 復元対象のバックアップ（自動補完対応）
-
-- **list** - バックアップリストを表示
-
-#### `/block` - ブロックイベント
-ブロック設置・破壊のイベントログを取得します。オプションなしでも実行可能です。
-
-**オプション（すべてオプション）:**
-- `type`: `place` (設置) または `break` (破壊)
-- `player`: プレイヤー名で絞り込み
-- `block`: ブロック種別で絞り込み（自動補完対応）
-- `minutes`: 時間範囲で絞り込み（分単位）
-
-**例**: 
-- `/block` - 全ブロックイベント
-- `/block type:place player:Player1 block:diamond_ore minutes:60` - 詳細な絞り込み
-
-#### `/update` - BDSアップデート操作
-BDSのアップデート状態を確認したり、アップデートを開始できます。
-
-**オプション:**
-- `CheckUpdate` - 更新があるか確認します
-- `StartUpdate` - 新しいBDSをダウンロードして適用します
-
-#### `/debug` - デバッグ情報取得
-デバッグ情報を取得します。
-
-**オプション:**
-- **status** - サーバー稼働状況
-  - BDS稼働状況（🟢オンライン/🔴オフライン）
-  - BDSバージョン
-  - BSMバージョン
-  - 最新バックアップ情報と種別（FULL/Diff）
-
-- **default** - システムリソース情報
-  - CPU使用率とCPUモデル
-  - メモリ使用率と空き容量
-  - システムアップタイム
-  - BSMアップタイム
-  - DBイベント件数
-
-- **walcheckpoint** - WALチェックポイント実行
-  - SQLiteのWALチェックポイントを実行（PASSIVE モード）
-  - 保存完了数とBusy状態の情報を表示
+各コマンドは `src/setGuildCommands.js` で定義されています。実行先チャンネルや機能の有効・無効は `config/config.js` のDiscord通知設定に従います。詳しくは[設定ドキュメント](docs/config.md)を参照してください。
 
 
 ---

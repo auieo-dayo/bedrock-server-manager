@@ -1,46 +1,74 @@
+# WebSocket ドキュメント
 
-## WebSocketの仕様
+## 接続
 
-* URL: `ws://localhost:3000/ws?token=xxxxxxx`
-* データ形式: JSON
-* 受信データ:
+1. `GET /api/getwstoken` を呼び出し、接続トークンを取得します。
+2. 取得後60秒以内に、次のURLへWebSocket接続します。
+
+```text
+ws://localhost:3000/ws?token=<token>
+```
+
+HTTPSで公開している場合は `wss://` を使用します。トークンは1回だけ使用でき、接続時に消費されます。トークンがない接続は `401`、無効または使用済みのトークンは `403` で拒否されます。WebSocket upgrade はIPごとに60秒あたり最大10回です。
+
+## サーバーからのイベント
+
+イベントはJSONで送られます。ログイベントの基本形は次の通りです。
+
+```json
+{"type":"chat","data":"Player1:hello"}
+```
+
+ログイベントには `BDS`, `chat`, `death`, `PlayerJoin`, `PlayerLeave`, `server` などがあります。`data` はイベントに応じた文字列です。
+
+ジョブの進捗通知:
+
+```json
+{"type":"middleJob","jobid":"job-id","isfailed":false,"message":"Restoring..."}
+```
+
+ジョブの終了通知:
+
+```json
+{"type":"endJob","jobid":"job-id","isfailed":false,"result":{"path":"/temp/ExportBackup/file.zip"}}
+```
+
+`result` はジョブ種別ごとの結果です。失敗時は `isfailed` が `true` になります。
+
+CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに配信されます。
 
 ```json
 {
-  "type": "chat | death | PlayerJoin | PlayerLeave | BDS | server | endJob",
-  "data": "ログ内容（テキスト形式）"
+  "type": "liveInfo",
+  "cpuPercent": "12",
+  "memory": {"percent":"53","free":"7.50","total":"16.00"}
 }
 ```
 
-* `time` は付与されません
-* APIとの互換性は `type` と `data` で保持されます
-* トークンは [API | /api/getwstoken](API.md#6-apigetwstoken)を参考に取得してください
+## クライアントからのコマンド送信
 
-### endJobイベント
-
-ジョブが終了した際に、サーバーから以下の形式で通知されます。
+クライアントからBDSコマンドを送るには、次のJSONを送信します。
 
 ```json
-{
-  "type": "endJob",
-  "jobid": "9d0f6b7a-7f7d-4d72-aee2-3d4d6d2ea0f4",
-  "isfailed": false
-}
+{"type":"cmd","data":"say hello"}
 ```
 
-* `jobid`: 終了したジョブのID
-* `isfailed`: 失敗したかどうか
+サーバーは `data` を文字列に変換してBDSへ送ります。成功・失敗の応答メッセージは個別には返されません。
 
-### コマンド送信
+## 接続例
 
-サーバーにコマンドを送る場合：
+```javascript
+const tokenResponse = await fetch("http://localhost:3000/api/getwstoken");
+const { token } = await tokenResponse.json();
 
-```json
-{
-  "type": "cmd",
-  "data": "say hello"
-}
+const ws = new WebSocket(`ws://localhost:3000/ws?token=${encodeURIComponent(token)}`);
+ws.addEventListener("message", (event) => {
+  const message = JSON.parse(event.data);
+  console.log(message);
+});
+
+// BDSへコマンド送信
+ws.send(JSON.stringify({ type: "cmd", data: "say hello" }));
 ```
 
-* `type`: `cmd`
-* `data`: 実行するコマンド文字列
+トークンAPIの詳細は[APIドキュメント](API.md#websocketトークン)を参照してください。

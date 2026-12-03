@@ -69,7 +69,7 @@ BSMをDiscord Botと連携させて、チャットや通知をDiscordに送信�
 
 #### 2.3 toAdmin
 
-管理者用チャンネルの設定です。管理者はこのチャンネルから特定のコマンドを使用できます。
+管理者用チャンネルの設定です。`/pl` と各種管理スラッシュコマンドの実行先になります。管理系コマンドにはDiscordのAdministrator権限が必要です。
 
 | プロパティ      | 型      | 説明                         |
 | ---------- | ------ | -------------------------- |
@@ -78,46 +78,31 @@ BSMをDiscord Botと連携させて、チャットや通知をDiscordに送信�
 
 ##### deathInfo（死亡情報取得）
 
-プレイヤーの死亡情報を管理者チャンネルから取得できます。
+`/playerdeath` によるプレイヤー死亡ログ取得を設定します。
 
-| プロパティ    | 型    | 説明                                    |
-| -------- | ----- | ------------------------------------- |
-| `enabled` | boolean | 死亡情報取得を有効化するか                     |
-| `prefix`  | array   | コマンドプレフィックス。例：`?d`, `?deathinfo` |
+| プロパティ | 型 | 説明 |
+| --- | --- | --- |
+| `enabled` | boolean | `/playerdeath` を有効化するか |
 
-使用例：`?d PlayerName` または `?deathinfo PlayerName`
-
-> 注：プレフィックスコマンド（`?d` / `?deathinfo` など）は非推奨です。代わりに Discord のスラッシュコマンドを使用してください。例：`/d gamertag`
+使用例：`/playerdeath gamertag:PlayerName limit:10`
 
 ##### playerInfo（プレイヤー情報取得）
 
-プレイヤーの基本情報を管理者チャンネルから取得できます。
+`/playerinfo` によるプレイヤー情報取得を設定します。
 
-| プロパティ    | 型    | 説明                                    |
-| -------- | ----- | ------------------------------------- |
-| `enabled` | boolean | プレイヤー情報取得を有効化するか                 |
-| `prefix`  | array   | コマンドプレフィックス。例：`?p`, `?playerinfo` |
+| プロパティ | 型 | 説明 |
+| --- | --- | --- |
+| `enabled` | boolean | `/playerinfo` を有効化するか |
 
-使用例：`?p PlayerName` または `?playerinfo PlayerName`
-
-> 注：プレフィックスコマンド（`?p` / `?playerinfo` など）は非推奨です。代わりに Discord のスラッシュコマンドを使用してください。例：`/p gamertag`
+使用例：`/playerinfo gamertag:PlayerName`
 
 ##### ban（BAN管理）
 
-管理者用チャンネルからプレイヤーのBAN操作ができます。
+管理者用チャンネルでBANに関連する自動キック通知を有効化します。BANの作成・一覧・解除はDiscordスラッシュコマンドではなく、APIで行います。
 
-| プロパティ    | 型    | 説明                                    |
-| -------- | ----- | ------------------------------------- |
-| `enabled` | boolean | BAN管理機能を有効化するか                     |
-| `prefix`  | array   | コマンドプレフィックス。例：`?b`, `?ban` |
-
-使用例：
-- `?b list` - BAN一覧を表示
-- `?b isbanned PlayerName` - プレイヤーがBANされているか確認
-- `?b ban PlayerName reason` - プレイヤーをBAN
-- `?b pardon PlayerName` - プレイヤーのBANを解除
-
-> 注：プレフィックスコマンド（`?b` / `?ban` など）は非推奨です。代わりに Discord のスラッシュコマンドを使用してください。例：`/ban list`、`/ban isbanned gamertag`、`/ban ban gamertag reason`
+| プロパティ | 型 | 説明 |
+| --- | --- | --- |
+| `enabled` | boolean | BAN対象プレイヤーの自動キック通知を有効化するか |
 
 ### 設定例
 
@@ -140,16 +125,13 @@ BSMをDiscord Botと連携させて、チャットや通知をDiscordに送信�
             "channelId": "111111111111111111",
             "enabled": true,
             "deathInfo": {
-                "enabled":true,
-                "prefix": ["?d","?deathinfo"]
+                "enabled":true
             },
             "playerInfo": {
-                "enabled":true,
-                "prefix": ["?p","?playerinfo"]
+                "enabled":true
             },
             "ban": {
-                "enabled": true,
-                "prefix": ["?b","?ban"]
+                "enabled": true
             }
         }
     }

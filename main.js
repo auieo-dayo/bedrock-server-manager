@@ -312,6 +312,16 @@ ws.on('message', (message) => {
   });
 });
 
+function WSbroadcast(json) {
+  wss.clients.forEach ((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(JSON.stringify(json));
+    }
+  });
+}
+
+
+
 // 一瞬BDS
 /**
  * @type {BDS}
@@ -323,6 +333,16 @@ let bds = new BDS(BDS_path,BDS_file,logm,wss,false);
 // ここから普通にダッシュボードとかのAPI
 
 const BSMAPI = new BsmAPI(logm,onlinePlayer,JobManager,bds,bm,backup,BSMVer,config,fetchBDS,{syncEnv,setModuleConfig,addon_copy}) 
+
+async function sendCPUUsage() {
+  if ([...wss.clients.values()].filter((ws)=>ws.readyState === WebSocket.OPEN).length !== 0) {
+    const info = await BSMAPI.getInfo()
+    WSbroadcast({cpuPercent:info.cpu.percent,memory:{percent:info.memory.percent,free:info.memory.free.toFixed(2),total:info.memory.total.toFixed(2)}})
+  };
+  setTimeout(sendCPUUsage,1000*3)
+}
+
+await sendCPUUsage()
 
 // lateLimit
 const limit = rateLimit({
@@ -772,13 +792,6 @@ const start = async () => {
 
 start();
 
-function WSbroadcast(json) {
-  wss.clients.forEach ((client) => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(JSON.stringify(json));
-    }
-  });
-}
 
 // JobBroadCast
 

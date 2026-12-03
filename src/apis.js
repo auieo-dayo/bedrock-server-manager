@@ -267,7 +267,7 @@ class API {
     }
 
     async getInfo() {
-        const cpu = (await getCpuUsage(100)).toFixed(0)
+        const cpu = (await getCpuUsage(500)).toFixed(0)
         const memFree = os.freemem()/1073741824
         const memTotal = os.totalmem()/1073741824
         const memPer = (100-((memFree / memTotal) * 100)).toFixed(0)

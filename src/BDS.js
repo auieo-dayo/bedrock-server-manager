@@ -22,10 +22,18 @@ class BDS {
         this.BDS_path = BDS_path
         this.BDS_file = BDS_file
         this.started = false
+        /**@type {{mspt:number|null,tps:number|null}} */
+        this.tickInfo = {mspt:null,tps:null}
         if (start) {
             this.__start(this.BDS_path,this.BDS_file)
         }
     }
+    /**
+     * 
+     * @param {number} mspt 
+     * @param {number} tps 
+     */
+    setTickInfo(mspt,tps) {this.tickInfo.mspt = mspt;this.tickInfo.tps = tps;}
     restart() {
         if (this.started) return
         this.__start(this.BDS_path,this.BDS_file)

@@ -272,6 +272,7 @@ class API {
         const memTotal = os.totalmem()/1073741824
         const memPer = (100-((memFree / memTotal) * 100)).toFixed(0)
         const cpumodel = os.cpus()[0].model
+        const tickInfo = this.BDSManager.tickInfo
         // これ秒数
         const uptime = process.uptime()
 
@@ -280,7 +281,8 @@ class API {
             BSMVer:this.BSMVer,
             cpu: {percent:cpu,cpumodel},
             memory: {free:memFree,total:memTotal,percent:memPer},
-            uptime
+            uptime,
+            tickInfo
         }
     }
 

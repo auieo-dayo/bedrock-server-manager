@@ -253,6 +253,12 @@ app.post('/api/bds/send',async (req,res,next)=>{
         res.status(200).type("json").send({"status":true})
         break;
       }
+      case "tickInfo": {
+        const { tps, mspt } = body
+        bds.setTickInfo(mspt,tps)
+        WSbroadcast({type:"tickInfo",tps,mspt})
+        break;
+      }
       default:{
         res.status(400).type("json").send({"status":false})
         break;
@@ -952,7 +958,7 @@ client.on(discord.Events.MessageCreate, message => {
         const joined = (v.joined/1000).toFixed(0)
         md+=`- **${v.name}**(ログイン日時:<t:${joined}:R>)\n`
       })
-      embed.setDescription(md||"<プレイヤーがいません>")
+      embed.setDescription(`<TPS: **${BSMAPI.BDSManager.tickInfo.tps}** /MSPT: **${BSMAPI.BDSManager.tickInfo.mspt}ms**>\n\n${md||"<プレイヤーがいません>"}`)
       message.reply({embeds:[embed]})
       return
     }
@@ -1107,7 +1113,7 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
       const joined = (v.joined/1000).toFixed(0)
       md+=`- **${v.name}**(ログイン日時:<t:${joined}:R>)\n`
     })
-    embed.setDescription(md||"<プレイヤーがいません>")
+    embed.setDescription(`<TPS: **${BSMAPI.BDSManager.tickInfo.tps}** /MSPT: **${BSMAPI.BDSManager.tickInfo.mspt}ms**>\n\n${md||"<プレイヤーがいません>"}`)
     interaction.reply({embeds:[embed]})
     return
   }
@@ -1440,7 +1446,7 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
       embed.addFields({name:"DBサイズ",value:`${result.database.size.db.toFixed(0)}MB (WAL:${result.database.size.wal.toFixed(0)}MB)`,inline:true})
       
       embed.addFields({name:"起動時間(BSM)",value:`<t:${((Date.now()/1000) - result.uptime).toFixed(0)}:R>`,inline:true})
-      embed.addFields({name:"NodeJSVersion",value:`${process.version}`,inline:true})
+      embed.addFields({name:"TPS/MSPT",value:`**${result.tickInfo.tps}**/**${result.tickInfo.mspt}ms**`,inline:true})
       embed.addFields({name:"IsAliveBDS",value:`${bds.started ? ":green_circle:":":red_circle:"}`,inline:true})
       
       

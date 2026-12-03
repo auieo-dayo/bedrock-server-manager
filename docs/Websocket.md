@@ -35,7 +35,7 @@ HTTPSで公開している場合は `wss://` を使用します。トークン�
 
 `result` はジョブ種別ごとの結果です。失敗時は `isfailed` が `true` になります。
 
-CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに配信されます。
+CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに、TPS・MSPTは`type: "tickInfo"`約1秒ごとに配信されます。
 
 ```json
 {

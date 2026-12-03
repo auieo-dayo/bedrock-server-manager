@@ -92,6 +92,30 @@ function post(body,retry=0) {
     })
 }
 
+// TPS,MSPTの取得関数と送信処理
+
+let lastTickTime = Date.now();
+let tickCount = 0;
+let totalMs = 0;
+
+system.runInterval(() => {
+    const now = Date.now();
+    const delta = now - lastTickTime; // 1ティックにかかった時間（ミリ秒）
+    lastTickTime = now;
+    totalMs += delta;
+    tickCount++;
+    if (tickCount >= 20) {
+        const avgMspt = totalMs / tickCount;
+        const tps = Math.min(20, 1000 / avgMspt);
+        post({type:"tickInfo",tps:tps.toFixed(2),mspt:avgMspt.toFixed(2)},0)
+        // リセット
+        tickCount = 0;
+        totalMs = 0;
+    }
+});
+
+
+
 
 
 // プレイヤー退出ログ

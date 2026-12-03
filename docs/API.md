@@ -159,7 +159,7 @@ BAN一覧を返します。
 
 ### `GET /api/debug/info`
 
-サーバー情報（`BDSVer`, `BSMVer`, `cpu`, `memory`, `uptime`）に、`database`（DBサイズ、最終更新時刻、テーブル別件数）と `latestBackup` を加えたオブジェクトを返します。
+サーバー情報（`BDSVer`, `BSMVer`, `cpu`, `memory`, `uptime`, `tickInfo`）に、`database`（DBサイズ、最終更新時刻、テーブル別件数）と `latestBackup` を加えたオブジェクトを返します。
 
 ## ジョブ状態とエクスポート
 

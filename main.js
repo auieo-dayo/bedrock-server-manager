@@ -581,8 +581,8 @@ apisRouter.get('/blockevents',(req,res,next)=>{
        req.query.period?.to.trim() !== "" &&
        Number.isSafeInteger(Number(req.query.period?.from)) &&
        Number.isSafeInteger(Number(req.query.period?.to)) ) {
-        filter.period.from = Number(req.query.period.from)
-        filter.period.to = Number(req.query.period.to)
+        filter.period.from = Number(req.query["period[from]"])
+        filter.period.to = Number(req.query["period[to]"])
     }
     // block
     if (Array.isArray(req.query.block)) {

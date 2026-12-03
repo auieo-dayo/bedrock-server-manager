@@ -61,11 +61,11 @@ class BackupAPI {
         
         (async()=>{
             try {
-                
+                const listForBackup = await this.BackupManager.waitForPreparationsComplete(this.BDSManager)
+                await this.BackupManager.backup(listForBackup,true,true,this.PlayerStore,this.BDSManager,`Restore(${jobID})`)
+
                 await new Promise(async(resolve,reject)=>{
                     this.JobManager.middleJob(jobID,false,"FullBackuping...")
-                    const listForBackup = await this.BackupManager.waitForPreparationsComplete(this.BDSManager)
-                    await this.BackupManager.backup(listForBackup,true,true,this.PlayerStore,this.BDSManager,`Restore(${jobID})`)
 
                     const id = setTimeout(()=>{
                         this.BDSManager.off("close", onClose);

@@ -475,9 +475,8 @@ class Backup {
             console.log(chalk.bgGreen(`Start:${applyList[0].fullpath} to End:${applyList[applyList.length-1].fullpath}`))
             const worldspath = path.join(this.BDS, "worlds");
             const restorePath = path.join(worldspath,`${this.worldname}_tmp`);
-            try {
-                await fs.remove(path.join(worldspath,this.worldname))
-            } catch(e){console.warn(e)}
+            await fs.remove(path.join(worldspath,this.worldname))
+
 
             // // 一旦消す
             // try {

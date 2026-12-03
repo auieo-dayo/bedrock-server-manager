@@ -17,7 +17,7 @@ const wst = new wstoken(60000)
 import config from "./src/config.js";
 import playerstore from "./src/playerList.js"
 import BanManager from "./src/ban.js"
-import { setCommands } from "./src/discord/setGuildCommands.js"
+import { setCommands } from "./src/setGuildCommands.js"
 import {formatDate,msToYMDHMS} from "./src/formatDate.js"
 import BDS from "./src/BDS.js"
 import Backup from "./src/backup.js"
@@ -637,7 +637,7 @@ debugRouter.post('/server/forcerestart',(req,res,next)=>{
   try {
     const token = v4()
     const expired = Date.now()+1000*60*5
-    forceRestartToken.set(token,expired)
+    forceRestartToken.set(token,{expired})
     res.type("application/json").send({token,message:"Reply to /api/debug/server/forcerestart/confirm",expired})
   }catch(e) {
     next(e)
@@ -679,7 +679,7 @@ debugRouter.post('/server/update',(req,res,next)=>{
   try {
     const token = v4()
     const expired = Date.now()+1000*60*5
-    BDSUpdateToken.set(token,expired)
+    BDSUpdateToken.set(token,{expired})
     res.type("application/json").send({token,message:"Reply to /api/debug/server/update/confirm",expired})
   }catch(e) {
     next(e)
@@ -1280,7 +1280,7 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
     const block = interaction.options.getString("block")
 
     const filter = {}
-    if (type) filter.actionType = [type]; else filter.actionType = [Logger.Types.blockevents.actiontype.BreakBlock,Logger.Types.blockevents.actiontype.PlaceBlock]
+    if (type) filter.actiontype = [type]; else filter.actiontype = [Logger.Types.blockevents.actiontype.BreakBlock,Logger.Types.blockevents.actiontype.PlaceBlock]
     if (player) filter.player = [player];
     if (block) filter.block = [block];
     

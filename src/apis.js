@@ -151,7 +151,7 @@ class API {
 
     /**
      * 
-     * @param {{block:string[]|undefined,actionType:number[]|undefined,player:string[]|undefined,period:{from:number,to:number}|undefined}} filter 
+     * @param {{block:string[]|undefined,actiontype:number[]|undefined,player:string[]|undefined,period:{from:number,to:number}|undefined}} filter 
      * @param {number} __limit
      */
     getBlockEventLog(filter={},__limit=150) {
@@ -210,13 +210,13 @@ class API {
         })
 
         // イベントの種類
-        filter.actionType?.forEach((value,i,arr)=>{
+        filter.actiontype?.forEach((value,i,arr)=>{
             // とりま値の範囲チェック
             if (!Object.values(LoggerType.blockevents.actiontype).includes(value)) {
                 throw new Error("BlockEvent API Validation Error")
             }
             // 最初かつブロックフィルターがあるなら
-            if (i === 0 && ((filter.player?.length) >= 1)) {
+            if (i === 0 && (((filter.player?.length) >= 1) || ((filter.block?.length) >= 1))) {
                 conditions.push(`AND`)
             }
 
@@ -242,7 +242,7 @@ class API {
             }
             
             // イベントの種類のフィルターがあるなら
-            if ((filter.actionType?.length) >= 1) {
+            if ((filter.actiontype?.length) >= 1) {
                 conditions.push(`AND`)
             }
 
@@ -253,7 +253,7 @@ class API {
         const SQL = `SELECT * FROM blockevents ${conditions.length !== 0?"WHERE ":""}${conditions.join(" ")} ORDER BY time DESC LIMIT ?`
         params.push(limit)
 
-        /**@type {{time:number,actionType:number,player:string,typeid:string,dimension:string,x:number,y:number,z:number}[]|undefined[]} */
+        /**@type {{time:number,actiontype:number,player:string,typeid:string,dimension:string,x:number,y:number,z:number}[]|undefined[]} */
         const result = this.LogManager.db.prepare(SQL).all(...params)
         return result
     }

@@ -52,7 +52,7 @@ class bdsAPI {
                 this.JobManager.middleJob(jobID,false,"FetchedVersionList")
                 
                 if (!updateInfo.updatable) {
-                    this.JobManager.endJob(jobID,false,{version:latestVersion},"Not Updatable")
+                    this.JobManager.endJob(jobID,false,{version:updateInfo.latestVersion},"Not Updatable")
                     return
                 }
                 
@@ -62,7 +62,7 @@ class bdsAPI {
                     this.JobManager.middleJob(jobID,false,"Fetch and Extracting BDS")
                     
                     this.BDSManager.off("close",onClose)
-                    await this.fetchBDS(this.configManager.update.Minecraft.isPreview,this.fetchBDS.getRunningOS(),await this.fetchBDS.getLatestVersion())
+                    await this.fetchBDS.fetchBDS(this.configManager.update.Minecraft.isPreview,this.fetchBDS.getRunningOS(),await this.fetchBDS.getLatestVersion())
                     
                     this.JobManager.middleJob(jobID,false,"Init BDS")
                     await this.utils.syncEnv()
@@ -71,7 +71,7 @@ class bdsAPI {
 
 
                     this.BDSManager.restart()
-                    this.JobManager.endJob(jobID,false,{version:latestVersion},"Restarting BDS")
+                    this.JobManager.endJob(jobID,false,{version:updateInfo.latestVersion},"Restarting BDS")
                 }
                 this.BDSManager.on("close",onClose)
                 this.BDSManager.exit()

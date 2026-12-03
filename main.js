@@ -575,12 +575,12 @@ apisRouter.get('/blockevents',(req,res,next)=>{
       player:[]
     }
     // periodのfromとtoを軽く確認してから入れる
-    if (typeof req.query.period?.from === "string" &&
-       typeof req.query.period?.to === "string" &&
-       req.query.period?.from.trim() !== "" &&
-       req.query.period?.to.trim() !== "" &&
-       Number.isSafeInteger(Number(req.query.period?.from)) &&
-       Number.isSafeInteger(Number(req.query.period?.to)) ) {
+    if (typeof req.query["period[from]"] === "string" &&
+       typeof req.query["period[to]"] === "string" &&
+       req.query["period[from]"].trim() !== "" &&
+       req.query["period[to]"].trim() !== "" &&
+       Number.isSafeInteger(Number(req.query["period[from]"])) &&
+       Number.isSafeInteger(Number(req.query["period[to]"])) ) {
         filter.period.from = Number(req.query["period[from]"])
         filter.period.to = Number(req.query["period[to]"])
     }

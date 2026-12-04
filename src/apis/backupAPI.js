@@ -24,14 +24,17 @@ class BackupAPI {
      * 
      * @param {boolean|undefined} fullBackup
      * @param {string|undefined} reason  
+     * @param {{source:"Minecraft"|"Discord"|"LeavePlayer"|"Node.js",name:string|undefined}|null} author
+     * @param {string[]} tags
+     * @param {boolean} allowSkip 
      */
-    backup(fullBackup=false,reason) {
+    backup(fullBackup=false,allowSkip=false,reason,author=null,tags=[]) {
         const jobID = this.JobManager.addJob("Backup");
         (async()=> {
             try {
                 const list = await this.BackupManager.waitForPreparationsComplete(this.BDSManager)
                 this.JobManager.middleJob(jobID,false,"PreparationsComplete")
-                await this.BackupManager.backup(list,fullBackup,true,this.PlayerStore,this.BDSManager,reason ? reason : "fromAPI")
+                await this.BackupManager.backup(list,fullBackup,allowSkip?false:true,this.PlayerStore,this.BDSManager,reason ? reason : "fromAPI",author,tags)
                 this.JobManager.endJob(jobID,false,{fullBackup,reason:reason?reason:"fromAPI"})
             } catch(e) {
                 this.JobManager.endJob(jobID,true,e)
@@ -43,7 +46,7 @@ class BackupAPI {
 
     /**
      * 
-     * @param {number} target 
+     * @param {string} target 
      */
     export(target) {
         if (!target) throw new Error("BackupExport API Validation Error");
@@ -53,17 +56,17 @@ class BackupAPI {
     
     /**
      * 
-     * @param {number} target 
+     * @param {string} targetID 
      */
-    restore(target) {
-        if (!target) throw new Error("BackupRestore API Validation Error");
+    restore(targetID) {
+        if (!targetID) throw new Error("BackupRestore API Validation Error");
         const jobID = this.JobManager.addJob("Restore");
         
         (async()=>{
             try {
                 this.JobManager.middleJob(jobID,false,"FullBackuping...")
                 const listForBackup = await this.BackupManager.waitForPreparationsComplete(this.BDSManager)
-                await this.BackupManager.backup(listForBackup,true,true,this.PlayerStore,this.BDSManager,`Restore(${jobID})`)
+                await this.BackupManager.backup(listForBackup,true,true,this.PlayerStore,this.BDSManager,`Restore(${jobID})`,{source:"Node.js",name:"RestoreAPI"},["restore"])
 
                 await new Promise(async(resolve,reject)=>{
                     const id = setTimeout(()=>{
@@ -82,13 +85,14 @@ class BackupAPI {
                 })
 
                 this.JobManager.middleJob(jobID,false,"Restoring...")
-                const result = await this.BackupManager.restore(target)
+                const result = await this.BackupManager.restore(targetID)
                 this.BDSManager.restart()
 
                 this.JobManager.endJob(jobID,false,result,"End of Restore")
 
             } catch(e) {
                 this.JobManager.endJob(jobID,true,e)
+                throw e
             }
         })()
         return {jobID}

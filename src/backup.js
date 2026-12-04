@@ -3,7 +3,13 @@ import fs from "fs-extra"
 import path from "path"
 import chalk from "chalk"
 import {ZipArchive} from "archiver"
+import { v4, v7 } from "uuid"
+/**@import JobManager from "./jobManagaer.js" */
+/**@import Config from "./config.js" */
+/**@import BDSManager from "./BDS.js" */
+/**@import {Logger} from "./logger.js" */
 
+/**@typedef {{id:string,time:number,isfull:boolean,islocked:boolean,isdeleted:boolean,deleteat:number|null,worldname:string,reason:string,tags:string,author:string|null,metadata:string|null,version:1|2}} BackupContent */
 
 
 const pad = n => String(n).padStart(2, "0");
@@ -81,13 +87,27 @@ async function walkDir(dir, relativePath = "") {
 
 
 class Backup {
-    constructor(root,BDS_path,backup_path,worldname,JobManager,config) {
+    /**
+     * 
+     * @param {string} root 
+     * @param {string} BDS_path 
+     * @param {string} backup_path 
+     * @param {string} worldname 
+     * @param {JobManager} JobManager 
+     * @param {Config} config
+     * @param {Logger} logger 
+     */
+    constructor(root,BDS_path,backup_path,worldname,JobManager,config,logger) {
         this.root = root
         this.bpath = backup_path
         this.BDS = BDS_path
         this.worldname = worldname
         this.JobManager = JobManager
         this.config = config
+        this.logger = logger
+
+        /**@type {BDSManager | null} */
+        this.BDSManager = null
 
         this.exportedBackupRemoveTime = 1000*60*15
 
@@ -105,6 +125,8 @@ class Backup {
         
         this.emit("init")
     }
+
+    setBDSManager(BDSManager) {this.BDSManager = BDSManager}
     
     waitForPreparationsComplete(bds) {
         if (!this.config.backup.enabled) return
@@ -153,122 +175,157 @@ class Backup {
         }
         return
     }
-    async backup(list,isfull=false,notskip=false,PlayerStore,bds,reason="unknown") {
-        if (this.isrestoring) return bds.sendCommand("save resume",true)
-        if (!this.config.backup.enabled) return bds.sendCommand("save resume",true)
-        if (!list && !isfull) return bds.sendCommand("save resume",true)
-        const elapsed = Date.now() - this.lastBackupForPlayerLeave;
-        const intervalMs = this.config.backup.interval * 60 * 1000;
-        if (!notskip && reason === "playerleave" && elapsed < intervalMs) return bds.sendCommand("save resume",true)
-        if (!notskip && (typeof PlayerStore.getAll()[0] == "undefined" && this.config.backup.pauseIfNoPlayer)) return bds.sendCommand("save resume",true);
 
-        this.emit("start",isfull)
-        this.isbackuping = true
+    getBackupFromID(backupID) {
+        if (!backupID || typeof backupID !== "string") throw new Error("getBackupFromID Validation Error");
+        /**@type {BackupContent|null} */
+        const result = this.logger.db.prepare(`SELECT * FROM backups WHERE id = ? ;`).get(backupID)
+        return result
+    }
 
-        const files = list.split(", ").map(v => {
-            const [file, size] = v.split(":");
-            return { file: file.trim().replace(new RegExp(`^${this.worldname}/`),""), size: Number(size) };
-        });
-        const worldpath = path.join(this.BDS,"worlds",this.worldname)
-        const ALWAYS_INCLUDE = [
-            "world_behavior_packs.json",
-            "world_resource_packs.json",
-            "level.dat",
-            "behavior_packs/",
-            "resource_packs/"
-        ]
-        for (const p of ALWAYS_INCLUDE) {
-            if (!await fs.pathExists(path.join(worldpath,p))) continue;
-            const stat = await fs.stat(path.join(worldpath,p))
-            if (stat.isDirectory()) {
-                const fileInDir = await walkDir(worldpath,p)
-                files.push(...fileInDir)
-            } else {
-                files.push({file:p,size:stat.size})
+    /**
+     * 
+     * @param {any[]} list 
+     * @param {boolean} isfull 
+     * @param {boolean} notskip 
+     * @param {PlayerStore} PlayerStore 
+     * @param {BDSManager} bds 
+     * @param {string} reason 
+     * @param {{source:"Minecraft"|"Discord"|"playerleave"|"Node.js",name:string|undefined}|null} author 
+     * @param {string[]} tags
+     * @returns 
+     */
+    async backup(list,isfull=false,notskip=false,PlayerStore,bds,reason="unknown",author=null,tags=[]) {
+        try {
+            if (this.isrestoring) return bds.sendCommand("save resume",true)
+            if (!this.config.backup.enabled) return bds.sendCommand("save resume",true)
+            if (!list && !isfull) return bds.sendCommand("save resume",true)
+            const elapsed = Date.now() - this.lastBackupForPlayerLeave;
+            const intervalMs = this.config.backup.interval * 60 * 1000;
+            if (!notskip && reason === "playerleave" && elapsed < intervalMs) return bds.sendCommand("save resume",true)
+            if (!notskip && (typeof PlayerStore.getAll()[0] == "undefined" && this.config.backup.pauseIfNoPlayer)) return bds.sendCommand("save resume",true);
+
+            this.emit("BackupStart",isfull)
+            this.isbackuping = true
+            const times = {start:Date.now(),end:null}
+            const BackupID = v7()
+
+            const files = list.split(", ").map(v => {
+                const [file, size] = v.split(":");
+                return { file: file.trim().replace(new RegExp(`^${this.worldname}/`),""), size: Number(size) };
+            });
+            const worldpath = path.join(this.BDS,"worlds",this.worldname)
+            const ALWAYS_INCLUDE = [
+                "world_behavior_packs.json",
+                "world_resource_packs.json",
+                "level.dat",
+                "behavior_packs/",
+                "resource_packs/"
+            ]
+            for (const p of ALWAYS_INCLUDE) {
+                if (!await fs.pathExists(path.join(worldpath,p))) continue;
+                const stat = await fs.stat(path.join(worldpath,p))
+                if (stat.isDirectory()) {
+                    const fileInDir = await walkDir(worldpath,p)
+                    files.push(...fileInDir)
+                } else {
+                    files.push({file:p,size:stat.size})
+                }
             }
-        }
 
-        const date = new Date()
-        const fullpath = path.join(
-            this.bpath,
-            pad(date.getFullYear()),
-            pad(date.getMonth() + 1),
-            pad(date.getDate()),
-            `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}${isfull ? `_FULL` : ""}`
-        )
+            const fullpath = path.join(
+                this.bpath,
+                BackupID
+            )
 
-        
-        const snapshotFile = path.join(this.bpath, "snapshot.json");
-        
-        
-        let nowSnap = {}
+            
+            const snapshotFile = path.join(this.bpath, "snapshot.json");
+            
+            
+            let nowSnap = {}
 
-        if (!isfull && await fs.pathExists(snapshotFile)) nowSnap = await fs.readJSON(snapshotFile);
+            if (!isfull && await fs.pathExists(snapshotFile)) nowSnap = await fs.readJSON(snapshotFile);
 
 
-        const entries = await Promise.all(files.map(async v => {
-            const hash = await hashFile(path.join(worldpath, v.file))
-            return [v.file, { hash, size: v.size }]
-        }));
+            const entries = await Promise.all(files.map(async v => {
+                const hash = await hashFile(path.join(worldpath, v.file))
+                return [v.file, { hash, size: v.size }]
+            }));
 
-        const newSnap = Object.fromEntries(entries);
+            const newSnap = Object.fromEntries(entries);
 
-        await fs.ensureDir(fullpath)
-        let copyCount = 0
+            await fs.ensureDir(fullpath)
+            let copyCount = 0
 
-        if (isfull) {
-            for (const [rel,value] of Object.entries(newSnap)) {
-                const dest = path.join(fullpath,rel)
-                await fs.ensureDir(path.dirname(dest));
-                await copyPartial(path.join(worldpath,rel),dest,value.size)
-                copyCount++
-            }
-        } else {
-            for (const [rel,value] of Object.entries(newSnap)) {
-                if (nowSnap[rel]?.hash !== value.hash) {
-                    const dest = path.join(fullpath, rel);
+            if (isfull) {
+                for (const [rel,value] of Object.entries(newSnap)) {
+                    const dest = path.join(fullpath,rel)
                     await fs.ensureDir(path.dirname(dest));
                     await copyPartial(path.join(worldpath,rel),dest,value.size)
                     copyCount++
                 }
+            } else {
+                for (const [rel,value] of Object.entries(newSnap)) {
+                    if (nowSnap[rel]?.hash !== value.hash) {
+                        const dest = path.join(fullpath, rel);
+                        await fs.ensureDir(path.dirname(dest));
+                        await copyPartial(path.join(worldpath,rel),dest,value.size)
+                        copyCount++
+                    }
+                }
+
             }
-
+            await fs.writeJSON(snapshotFile,newSnap,{spaces:2})
+            if (copyCount === 0) await fs.remove(fullpath);
+            this.lastBackup = Date.now()
+            if (reason === "playerleave") this.lastBackupForPlayerLeave = Date.now();
+            times.end = Date.now()
+            this.logger.Backup(BackupID,isfull,false,this.worldname,reason,tags,2,times.end-times.start,author)
+            this.emit("BackupEnd")
+            this.isbackuping = false
+            if (bds) bds.sendCommand("save resume",true);
+        }catch(e) {
+            this.isbackuping = false
+            if (bds) bds.sendCommand("save resume",true);
+            throw e
         }
-        await fs.writeJSON(snapshotFile,newSnap,{spaces:2})
-        if (copyCount === 0) await fs.remove(fullpath);
-        this.lastBackup = Date.now()
-        if (reason === "playerleave") this.lastBackupForPlayerLeave = Date.now();
-        this.emit("stop")
-        this.isbackuping = false
-        if (bds) bds.sendCommand("save resume",true);
     }
-    async getlist(source, returnfullbackup = false) {
-        const date = new Date();
-        const yyyy_now = pad(date.getFullYear());
-        const MM_now   = pad(date.getMonth() + 1);
-        const dd_now   = pad(date.getDate());
 
+    async existV1Backups() {
+        const onlyDirs = async (target) => {
+            try {
+                const list = await fs.readdir(target, { withFileTypes: true });
+                return list.filter(d => d.isDirectory()).map(d => d.name);
+            } catch (e) {
+                console.error(chalk.red(`[GetOldBackups] ${e.message}`));
+                return [];
+            }
+        };
+        if ((await onlyDirs(this.bpath)).filter((v)=>/^\d{4}$/.test(v))[0]) return true;else return false;
+    }
+
+    async getV1Backups() {
         await fs.ensureDir(this.bpath);
 
         const all_list = [];
-        const today_list = [];
 
         const onlyDirs = async (target) => {
             try {
                 const list = await fs.readdir(target, { withFileTypes: true });
                 return list.filter(d => d.isDirectory()).map(d => d.name);
             } catch (e) {
-                console.error(chalk.red(`[GetBackups] ${e.message}`));
+                console.error(chalk.red(`[GetOldBackups] ${e.message}`));
                 return [];
             }
         };
 
-        for (const yyyy of await onlyDirs(this.bpath)) {
+
+        for (const yyyy of (await onlyDirs(this.bpath)).filter((v)=>/^\d{4}$/.test(v))) {
             for (const MM of await onlyDirs(path.join(this.bpath, yyyy))) {
                 for (const dd of await onlyDirs(path.join(this.bpath, yyyy, MM))) {
                     for (const folder of await onlyDirs(path.join(this.bpath, yyyy, MM, dd))) {
 
-                        const isFull = folder.endsWith("_FULL"); // より厳密に
+                        const isFull = folder.endsWith("_FULL");
                         const folderName = folder.replace("_FULL", "");
                         const [hh, mm, ss] = folderName.split("-");
 
@@ -278,25 +335,11 @@ class Backup {
 
                         const item = {
                             fullpath: fullpath,
-                            date: {
-                                yyyy: Number(yyyy),
-                                MM: Number(MM),
-                                dd: Number(dd),
-                                hh: Number(hh),
-                                mm: Number(mm),
-                                ss: Number(ss)
-                            },
-                            fullpathja:
-                                `${yyyy}年${MM}月${dd}日 ${hh}時${mm}分${ss}秒` +
-                                (isFull ? " (FULL)" : ""),
+                            date: new Date(`${Number(yyyy)}/${Number(MM)}/${Number(dd)} ${Number(hh)}:${Number(mm)}:${Number(ss)}`).getTime(),
                             full: isFull
                         };
 
                         all_list.push(item);
-
-                        if (yyyy === yyyy_now && MM === MM_now && dd === dd_now) {
-                            today_list.push(item);
-                        }
                     }
                 }
             }
@@ -312,91 +355,66 @@ class Backup {
             );
         });
 
-        today_list.sort((a, b) => {
-            return new Date(
-                a.date.yyyy, a.date.MM - 1, a.date.dd,
-                a.date.hh, a.date.mm, a.date.ss
-            ) - new Date(
-                b.date.yyyy, b.date.MM - 1, b.date.dd,
-                b.date.hh, b.date.mm, b.date.ss
-            );
-        });
-
-
-        return {
-            type: "backuplist",
-            source: source,
-            data: {
-                allbackup: all_list.length,
-                today: today_list.length,
-                todaybackuplist: today_list,
-                ...(returnfullbackup && { fullbackuplist: all_list })
-            }
-        };
+        return all_list
     }
 
 
-    async getRestoreApplyList(target) {
-        const backups = (await this.getlist("",true)).data
+    async getRestoreApplyList(targetID) {
+        const target = this.getBackupFromID(targetID)
+        /**@type {BackupContent[]} */
+        const list = []
 
-        const date = new Date(target)
+        const date = new Date(target.time)
 
-        const datetext = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} - ${date.getHours()}:${date.getMinutes()}:${date.getSeconds()}`
+        const datetext = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} - ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 
-        // Fullからtargetまでのバックアップを取る
-        const list = backups.fullbackuplist
-        .filter(b => {
-            const d = new Date(
-            b.date.yyyy, b.date.MM - 1, b.date.dd,
-            b.date.hh, b.date.mm, b.date.ss
-            );
-            return d <= date;
-        })
-        .sort((a, b) => {
-            const da = new Date(a.date.yyyy, a.date.MM - 1, a.date.dd, a.date.hh, a.date.mm, a.date.ss);
-            const db = new Date(b.date.yyyy, b.date.MM - 1, b.date.dd, b.date.hh, b.date.mm, b.date.ss);
-            return da - db;
-        });
+        if (!target.isfull){
+            /**@type {BackupContent} */
+            const fullB = this.logger.db.prepare("SELECT * FROM backups WHERE worldname = ? AND isdeleted != 1 AND time < ? AND isfull = 1 ORDER BY time DESC LIMIT 1;").get(this.worldname,target.time)
+            if (!fullB) {
+                throw new Error("FULL backup not found");
+            } else list.push(fullB);
 
+            const diffs = this.logger.db.prepare("SELECT * FROM backups WHERE worldname=? AND isdeleted != 1 AND time < ? AND time > ? ORDER BY time ASC;").all(this.worldname,target.time,fullB.time)
+            list.push(...diffs)
 
-        // 一番近いFULL
-        const startIndex = list.map(v => v.full).lastIndexOf(true);
-
-
-        if (startIndex === -1) {
-            throw new Error("FULL backup not found");
         }
-
-        const applyList = list.slice(startIndex);
-        return {applyList,target:datetext}
+        list.push(target)
+        return {applyList:list,target:datetext}
     }
     /**
-     * @param {number} target 
+     * @param {string} targetID 
      * @returns {{jobID:string}|void}
      */
-    exportBackup(target) {
-        const date = new Date(target)
-        if (typeof date?.getTime() === "undefined" || Number.isNaN(date?.getTime())) {
+    exportBackup(targetID) {
+        const BackupInfo = this.getBackupFromID(targetID)
+        
+        if (!BackupInfo) {
             throw new Error("Not valid target(exportBackup)")
         }
 
         const jobid = this.JobManager.addJob("BackupExport")
-        this.__exportBackup(jobid,date)
+        this.__exportBackup(jobid,BackupInfo)
         return {jobID:jobid}
     }
 
-    async __exportBackup(jobid,date) {
+    /**
+     * 
+     * @param {string} jobid 
+     * @param {BackupContent} BackupInfo 
+     */
+    async __exportBackup(jobid,BackupInfo) {
         try {
-            const fileList = await this.getRestoreApplyList(date)
+            const fileList = await this.getRestoreApplyList(BackupInfo.id)
             
-            const exportName = `${Date.now()}-${String(date.getFullYear()).padStart(3,"0")}-${pad(date.getMonth()+1)}-${pad(date.getDate())}-${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`
+            const exportName = `${BackupInfo.worldname}-${BackupInfo.id}-${Date.now()}`
             
             const destFolder = path.join(this.root,"temp","BackupExport")
             const tempFolderExport = path.join(destFolder,`${exportName}`)
             
             await fs.ensureDir(tempFolderExport)
-            for (const file of fileList.applyList) {
-                const dir = path.join(this.bpath,file.fullpath)
+            for (const targetBackup of fileList.applyList) {
+                const dir = path.join(this.bpath,targetBackup.id)
                 const files = await getAllFiles(dir);
                 
                 for (const file of files) {
@@ -457,22 +475,29 @@ class Backup {
         }
     }
 
-    async restore(target) {
+    /**
+     * 
+     * @param {string} targetID 
+     * @returns 
+     */
+    async restore(targetID) {
         try {
             await this.waitForBackupEnd()
             if (this.isrestoring) return {success:false,message:"Already running."}
 
-            const date = new Date(target)
+            
 
-            const applyListRes = await this.getRestoreApplyList(date)
+            const applyListRes = await this.getRestoreApplyList(targetID)
             const applyList = applyListRes.applyList
+
+            const date = new Date(applyList[0].time)
 
             console.log(chalk.bgGreen("StartRestore from Backups..."))
             console.log(chalk.bgGreen(`Target:${applyListRes.target}`))
             this.isrestoring = true
-            this.emit("restoreStart",date)
+            this.emit("restoreStart",new Date(applyListRes.applyList[0].time))
 
-            console.log(chalk.bgGreen(`Start:${applyList[0].fullpath} to End:${applyList[applyList.length-1].fullpath}`))
+            console.log(chalk.bgGreen(`Start:${applyList[0].id} to End:${applyList[applyList.length-1].id}`))
             const worldspath = path.join(this.BDS, "worlds");
             const restorePath = path.join(worldspath,`${this.worldname}_tmp`);
             await fs.remove(path.join(worldspath,this.worldname))
@@ -489,7 +514,7 @@ class Backup {
             await fs.ensureDir(restorePath);
 
             for (const backup of applyList) {
-                const dir = path.join(this.bpath, backup.fullpath);
+                const dir = path.join(this.bpath, backup.id);
                 const files = await getAllFiles(dir);
 
                 for (const file of files) {
@@ -514,46 +539,43 @@ class Backup {
         // 0(オフ)か負の値ならスキップ
         if (this.config.backup.autoDeleteAfterDays <= 0) return
         const safe = new Date(Date.now() - this.config.backup.autoDeleteAfterDays*24*60*60*1000)
-        // this.bpath/yyyy/MM/dd/hh-mm-ss(_FULL)
 
-        // 年の比較
-        for (const year of await fs.readdir(this.bpath)) {
-            if (Number.isNaN(Number(year))) continue;
-            if (new Date(Number(year), 11, 31, 23, 59, 59, 999) < safe) {
-                await fs.remove(path.join(this.bpath,year))
-                console.log(chalk.blue(`${year}年のバックアップを削除しました`))
-                continue
-            }
-            // 月の比較
-            for(const month of await fs.readdir(path.join(this.bpath,year))) {
-                if (Number.isNaN(Number(month))) continue;
-                // 日に0を指定すると前の月の月末の日付になるから月を-1しない
-                if (new Date(Number(year), Number(month),0,23,59,59,999) < safe) {
-                    await fs.remove(path.join(this.bpath,year,month))
-                    console.log(chalk.blue(`${year}年${month}月のバックアップを削除しました`))
-                    continue
-                }
-                // 日の比較
-                for(const day of await fs.readdir(path.join(this.bpath,year,month))) {
-                    if (Number.isNaN(Number(day))) continue;
-                    if (new Date(Number(year),Number(month)-1,Number(day),23,59,59,999) < safe) {
-                        await fs.remove(path.join(this.bpath,year,month,day))
-                        console.log(chalk.blue(`${year}年${month}月${day}日のバックアップを削除しました`))
-                        continue
-                    }
-                    // 時間の比較
-                    for (const t of await fs.readdir(path.join(this.bpath,year,month,day))) {
-                        // _FULL対策とhh、mm、ssを分離
-                        const [hh,mm,ss] =t.split("_")[0].split("-")
-                        if (new Date(Number(year),Number(month)-1,Number(day),Number(hh),Number(mm),Number(ss),0) < safe) {
-                            await fs.remove(path.join(this.bpath,year,month,day,t))
-                            console.log(chalk.blue(`${year}年${month}月${day}日${hh}:${mm}:${ss}のバックアップを削除しました`))
-                        }
-                    }
-                }
-            }
+        /**@type {BackupContent[]} */
+        const deleteBackup = this.logger.db.prepare("SELECT * FROM backups WHERE worldname = ? AND isdeleted != 1 AND islocked != 1 AND time < ? ORDER BY time ASC;").all(this.worldname,safe.getTime())
+        
+        const pad = (v)=>String(v).padStart(2,"0");
+        for (const backup of deleteBackup) {
+            const backupPath = path.join(this.bpath,backup.id)
+            const date = new Date(backup.time)
+            // フラグの更新
+            this.logger.db.prepare("UPDATE backups SET isdeleted = ?, deletedat = ? WHERE id = ?;").run(1,Date.now(),backup.id)
+            // 消去
+            await fs.remove(backupPath)
+            console.log(chalk.blue(`DeleteBackup: ${backup.id}(${date.getFullYear()}-${pad(date.getMonth()-1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())})`))
         }
+
     }
+
+    async v1BackupToV2() {
+        if (!await this.existV1Backups()) return;
+        const v1List = await this.getV1Backups()
+        let i = 0
+        const yyyy_folders = []
+        for (const v1 of v1List) {
+            i++
+            const id = v4()
+            const {date,full,fullpath} = v1
+            if (!yyyy_folders.includes(new Date(date).getFullYear())) yyyy_folders.push(new Date(date).getFullYear());
+            console.log(chalk.green(`Moving V1Backup ${i}(${id})/${v1List.length}`))
+            await fs.move(path.join(this.bpath,fullpath),path.join(this.bpath,id))
+            this.logger.Backup(id,full,false,this.worldname,"FromV1Backups",["V1"],1,undefined,{source:"Node.js","name":"V1"},date)
+        }
+        for (const yyyy of yyyy_folders) {
+            await fs.remove(path.join(this.bpath,`${yyyy}`))
+        }
+        console.log(chalk.green(`Moved All V1Backup(${i})`))
+    }
+
     /**
      * 
      * @param {"start"|"stop"|"restoreStart"|"restoreEnd"} event 

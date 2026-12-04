@@ -1,4 +1,7 @@
 import Database from "better-sqlite3"
+/**@import Config from "./config.js" */
+/**@import BDSManager from "./BDS.js" */
+
 
 export const Types = {
     events: {
@@ -21,12 +24,17 @@ export const Types = {
 }
 
 export class Logger {
+    /**
+     * 
+     * @param {string} dbpath 
+     * @param {Config} config 
+     */
     constructor (dbpath,config) {
         this.dbpath = dbpath
         this.config = config
         this.db = new Database(this.dbpath)
 
-        this.lastUpdate = {events:null,blockevents:null}
+        this.lastUpdate = {events:null,blockevents:null,backups:null}
 
         // WALモードに
         this.db.exec(`PRAGMA journal_mode = WAL;`)
@@ -69,7 +77,59 @@ export class Logger {
         this.db.exec(`CREATE INDEX IF NOT EXISTS idx_blockevents_coords ON blockevents(dimension, x, z, y, time DESC);`)
         // ブロックの種類
         this.db.exec(`CREATE INDEX IF NOT EXISTS idx_blockevents_type_time_player ON blockevents(typeid, time DESC);`)
+        
+        // バックアップ
+        // idはUUIDv7予定
+        // versionは1がSQLite化以前(v8.4.3)の物、2がSQLite以降(v9)のもの
+        this.db.exec(`CREATE TABLE IF NOT EXISTS backups (
+            id TEXT PRIMARY KEY NOT NULL,
+            time INTEGER NOT NULL,
+            isfull BOOLEAN NOT NULL,
+            islocked BOOLEAN DEFAULT FALSE NOT NULL,
+            isdeleted BOOLEAN NOT NULL DEFAULT FALSE,
+            deletedat INTEGER,
+            worldname TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            tags TEXT NOT NULL,
+            author TEXT,
+            metadata TEXT,
+            version INTEGER NOT NULL
+        );`)
+
+
     }
+
+    /**
+     * 
+     * @param {boolean} isFull 
+     * @param {boolean} isLocked 
+     * @param {string} reason 
+     * @param {string[]} __tags 
+     * @param {1|2} version 
+     * @param {{source:"Minecraft"|"Discord"|"LeavePlayer"|"Node.js",name:string|undefined}|null} author 
+     * @param {string} worldName 
+     * @param {number|null} durationBackup 
+     * @param {string} id 
+     */
+    Backup(id,isFull=false,isLocked=false,worldName,reason="",__tags=[],version=2,durationBackup=null,author=null,time) {
+        if (typeof isFull !== "boolean" ||
+            typeof isLocked !== "boolean" ||
+            typeof reason !== "string" ||
+            !Array.isArray(__tags) ||
+            __tags.findLastIndex((v)=>typeof v !== "string") !== -1 ||
+            ![1,2].includes(version) 
+        ) throw new Error("Backup Logger Validation Error")
+        let ID = id
+        const tags = __tags.map((v)=>{return v.replace(/,/g," ")}).join(",")
+        let t = time?time:Date.now()
+
+        const prepare = this.db.prepare(`INSERT INTO backups (id,time,isfull,islocked,worldname,reason,tags,author,metadata,version) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        const meta = {durationBackup}
+        if (!durationBackup) meta.durationBackup = undefined;
+        prepare.run(ID,t,isFull?1:0,isLocked?1:0,worldName,reason,tags,JSON.stringify(author),JSON.stringify(meta),version)
+        this.lastUpdate.backups = Date.now();
+    }
+
     // Events
 
     /**

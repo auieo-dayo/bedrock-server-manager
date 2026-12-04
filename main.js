@@ -28,6 +28,8 @@ import fetchbds from "./src/fetchBDS.js";
 import serverUdpPorts from "./src/sup-parse.js"
 import BsmAPI from "./src/apis.js"
 
+/**@import {BackupContent} "./src/backup.js" */
+
 // project-root
 
 const root = import.meta.dirname
@@ -57,15 +59,17 @@ const BDS_file =
 let worldname = process.env["level-name"]
 let servername = process.env["server-name"]
 
-// BackupManager
-const backup_path = path.join(root,"backup",servername,worldname)
-const backup = new Backup(root,BDS_path,backup_path,worldname,JobManager,config)
+
 
 // time
 
 const dbpath = path.join(root,"datas","app.db")
 await fs.ensureDir(path.dirname(dbpath))
 const logm = new Logger.Logger(dbpath,config)
+
+// BackupManager
+const backup_path = path.join(root,"backup",servername,worldname)
+const backup = new Backup(root,BDS_path,backup_path,worldname,JobManager,config,logm)
 
 const BSMVer = (await fs.readJSON("package.json")).version
 // StartupText
@@ -78,6 +82,12 @@ if (!["win32","linux"].includes(runningOS)) {
   console.error(chalk.bgRed("動作対象外のOSです"))
   process.exit(1)
 }
+
+// BackupV1からV2への互換移行作業
+if (await backup.existV1Backups()) {
+  console.log(chalk.green("Backup(V1)が検出されたためV2に互換移行します。"))
+}
+await backup.v1BackupToV2()
 
 const fetchBDS = new fetchbds(root,BDS_path)
 
@@ -225,15 +235,17 @@ app.post('/api/bds/send',async (req,res,next)=>{
       }
       case "backup":{
         const {source,isfull,isEntity} = body
-        const list = await backup.waitForPreparationsComplete(bds)
-        if (isfull) {
-          await backup.backup(list,true,true,onlinePlayer,bds)
-          if (isEntity && source) bds.sendCommand(`tellraw ${source} {"rawtext":[{"text":"§cFull Backup Success"}]}`)
-        } else {
-          await backup.backup(list,false,true,onlinePlayer,bds)
-          if (isEntity && source) bds.sendCommand(`tellraw ${source} {"rawtext":[{"text":"§cBackup Success"}]}`)
-        }
         res.status(200).type("json").send({"status":true})
+
+        const onEndBackup = (id,isfailed)=>{
+          if (id !== jobID) return;
+          JobManager.off("endJob",onEndBackup)
+          if (isEntity && source) bds.sendCommand(`tellraw ${source} {"rawtext":[{"text":"§c${isfull?"Full":"Diff"} Backup ${isfailed?"Failed":"Success"}"}]}`)
+        }
+        JobManager.on("endJob",onEndBackup)
+        const {jobID} = BSMAPI.backup.backup(isfull?true:false,false,"MinecraftCommand",{source:"Minecraft",name:isEntity?source:"unknown"},["FromMC"])
+
+        
         break;
       }
       case "playerinfo": {
@@ -333,7 +345,7 @@ function WSbroadcast(json) {
  * @type {BDS}
  */
 let bds = new BDS(BDS_path,BDS_file,logm,wss,false); 
-
+backup.BDSManager = bds
 
 // またWebServer
 // ここから普通にダッシュボードとかのAPI
@@ -536,7 +548,7 @@ backupRouter.post('/backup',(req,res,next)=>{
   try {
     let isFull = req.body.fullbackup
     if (typeof isFull !== "boolean") isFull = false;
-    const {jobID} = BSMAPI.backup.backup(isFull)
+    const {jobID} = BSMAPI.backup.backup(isFull,false,"FromWebAPI",{source:"Node.js",name:"WebAPI"},["FromWeb"])
     res.type("application/json").status(202).send({jobID})
   }catch(e) {
     next(e)
@@ -971,16 +983,19 @@ client.on(discord.Events.MessageCreate, message => {
  * @type {{ data: {value:number, name:string}[], last: number }}
  */
 const backupCache = {data:[],last:0}
-async function getBackupCache() {
+function getBackupCache() {
   const diff =  Date.now() - backupCache.last
   if (1000*30 <= diff) {
-    const list = await backup.getlist(null,true)
-    backupCache.data = list.data.fullbackuplist.map((v)=>{
-      const Bdate = new Date(`${v.date.yyyy}/${v.date.MM}/${v.date.dd} ${v.date.hh}:${v.date.mm}:${v.date.ss}`)
-      const j = {value:String(Bdate.getTime()),name:v.fullpathja}
+    /**@type {BackupContent[] | null[]} */
+    const list = logm.db.prepare("SELECT * FROM backups WHERE worldname = ? AND isdeleted != 1 ORDER BY time DESC LIMIT 250;").all(worldname)
+    
+    backupCache.data = list.map((v)=>{
+      const date = new Date(v.time);
+      const dt = `${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")} ${String(date.getHours()).padStart(2,"0")}:${String(date.getMinutes()).padStart(2,"0")}:${String(date.getSeconds()).padStart(2,"0")}`
+      const j = {value:v.id,name:`${dt} (${v.isfull ?"フル":"差分"}) - ${v.reason}`}
       return j
     })
-    backupCache.last = Date.now()  
+    backupCache.last = Date.now()
   }
   return backupCache.data
   
@@ -1036,13 +1051,16 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
     }
     // BackupのAutoComplete
     if (focused.name == "target" && commandName == "backup") {
-      const cachelist = await getBackupCache()
-      let blist = [...cachelist].sort((a,b)=>Number(b.value) - Number(a.value))
+      const cachelist = getBackupCache()
+      let blist = cachelist
       if (focused.value) {
-        blist = blist.filter((v)=>(`${v.name}`.startsWith(focused.value))||(`${v.value}`.startsWith(focused.value)))
+        blist = blist.filter((v)=>(v.name.toLowerCase().includes(focused.value) || v.value?.toLowerCase().includes(focused.value)) || blist )
       }
-      blist = blist.slice(0,25)
-      return await interaction.respond(blist)
+      const formattedChoices = blist.slice(0, 25).map((v) => ({
+        name: String(v.name || '名称なし').slice(0, 100),
+        value: String(v.value).slice(0, 100),
+      }));
+      return await interaction.respond(formattedChoices)
     }
 
     // DebugのWalCheckPointのmodeのやつ
@@ -1221,13 +1239,13 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
       JobManager.on("middleJob",onMiddleBackup)
       JobManager.on("endJob",onEndBackup)
       await interaction.reply({content:`バックアップ中...`})
-      const {jobID} = BSMAPI.backup.backup(isFull,`FromDiscord`)
+      const {jobID} = BSMAPI.backup.backup(isFull,false,`FromDiscord`,{source:"Discord",name:`${interaction.user.id}`},["FromDiscord"])
       return
     }
 
     // Restore
     if (sub === "restore") {
-      const target = Number(interaction.options.getString("target"))
+      const target = interaction.options.getString("target")
 
       const onEndRestore = (jobid,isfailed,result)=>{
         if (jobid !== jobID) return; 
@@ -1244,10 +1262,11 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
         if (jobid !== jobID) return; 
         interaction.editReply({content:`${message}\n-# JobID:${jobID}`},)
       }
+      const {jobID} = BSMAPI.backup.restore(target)
       JobManager.on("middleJob",onMidlleRestore)
       JobManager.on("endJob",onEndRestore)
       await interaction.reply({content:`リストア中...`})
-      const {jobID} = BSMAPI.backup.restore(target)
+      
       return
     }
 
@@ -1436,20 +1455,25 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
 
       const blockeventsTime = result.database.lastUpdate.blockevents !== null ? ` <t:${(result.database.lastUpdate.blockevents/1000).toFixed(0)}:R>)` : `)`
       const eventsTime = result.database.lastUpdate.events !== null ? ` <t:${(result.database.lastUpdate.events/1000).toFixed(0)}:R>)` : `)`
+      const backupsTime = result.database.lastUpdate.backups !== null ? ` <t:${(result.database.lastUpdate.backups/1000).toFixed(0)}:R>)` : `)`
       
-      embed.addFields({name:"BSMVersion",value:`v${result.BSMVer}`,inline:true},{name:"BDSVersion",value:`v${result.BDSVer}`,inline:true},{name:"Updatable(BDS)",value:`${result.updateInfo.updatable?"True":"Flase"}`,inline:true})
+      embed.addFields({name:"BSMVersion",value:`v${result.BSMVer}`,inline:true},{name:"BDSVersion",value:`v${result.BDSVer}`,inline:true},{name:"Updatable(BDS)",value:`${result.updateInfo.updatable?`True(${result.updateInfo.latestVersion})`:"False"}`,inline:true})
       embed.addFields({name:"最終バックアップ",value:`<t:${(result.latestBackup.time/1000).toFixed(0)}:S> (${result.latestBackup.isfull ? "フル": "差分"})`,inline:true})
-      embed.addFields({name:"CPUPercent",value:`${result.cpu.percent}%`,inline:true},{name:"MEMPercent",value:`${result.memory.percent}%(${result.memory.free.toFixed(1)}GB/${result.memory.total.toFixed(1)}GB)`,inline:true})
+      embed.addFields({name:"CPUPercent",value:`${result.cpu.percent}%`,inline:true},{name:"MEMPercent",value:`${result.memory.percent}%(${(result.memory.total-result.memory.free).toFixed(1)}GB/${result.memory.total.toFixed(1)}GB)`,inline:true})
       
       embed.addFields({name:"BlockEventsDB",value:`${result.database.recodeCount.blockevents}件 (${blockeventsTime}`,inline:true})
       embed.addFields({name:"EventsDB",value:`${result.database.recodeCount.events}件 (${eventsTime}`,inline:true})
+      embed.addFields({name:"BackupsDB",value:`${result.database.recodeCount.backups}件 (${backupsTime}`,inline:true})
+
       embed.addFields({name:"DBサイズ",value:`${result.database.size.db.toFixed(0)}MB (WAL:${result.database.size.wal.toFixed(0)}MB)`,inline:true})
-      
-      embed.addFields({name:"起動時間(BSM)",value:`<t:${((Date.now()/1000) - result.uptime).toFixed(0)}:R>`,inline:true})
-      embed.addFields({name:"TPS/MSPT",value:`**${result.tickInfo.tps}**/**${result.tickInfo.mspt}ms**`,inline:true})
+      embed.addFields({name:"起動時間(System)",value:`<t:${((Date.now()/1000) - os.uptime()).toFixed(0)}:S>`,inline:true})
+      embed.addFields({name:"起動時間(BSM)",value:`<t:${((Date.now()/1000) - result.uptime).toFixed(0)}:S>`,inline:true})
+
       embed.addFields({name:"IsAliveBDS",value:`${bds.started ? ":green_circle:":":red_circle:"}`,inline:true})
+      embed.addFields({name:"TPS",value:`**${result.tickInfo.tps}**`,inline:true})
+      embed.addFields({name:"MSPT",value:`**${result.tickInfo.mspt}ms**`,inline:true})
       
-      
+
 
       interaction.editReply({embeds:[embed]})
     }
@@ -1464,14 +1488,14 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
 
 
 const latestbackup = {isfull:false,time:0}
-backup.on("start",(isfull)=>{
+backup.on("BackupStart",(isfull)=>{
   latestbackup.isfull = isfull
   latestbackup.time = Date.now()
   console.log(`Starting ${isfull ? "Full" : "Diff"} Backup...`)
   logm.Server(`${isfull ? "Full" : "Diff"} Backup Start`)
 })
 
-backup.on("stop",()=>{
+backup.on("BackupEnd",()=>{
     const log = `BackupSuccessful(${latestbackup.isfull ? "FULL" : "diff"})(${((Date.now() - latestbackup.time)/1000).toFixed(2)} Seconds)`;
     if (config.console.backupLogToConsole) console.log(chalk.bgBlue(log));
     logm.Server(log)
@@ -1505,8 +1529,15 @@ function scheduleNextMidnightFullBackup() {
   setTimeout(async() => {
     try { 
       if (config.console.backupLogToConsole) console.log(chalk.bgMagenta("Starting daily FULL backup..."));
-      const list = await backup.waitForPreparationsComplete(bds)
-      await backup.backup(list,true, true,onlinePlayer,bds); // notskip=true, full=true
+
+      const onEndBackup = (id,isfailed,result)=>{
+        if (id !== jobID) return;
+        JobManager.off("endJob",onEndBackup)
+        if (isfailed) console.error(chalk.red(`[DAYLY-FULL-BACKUP-ERROR]${JSON.stringify(result)}`));
+      }
+      JobManager.on("endJob",onEndBackup)
+      const {jobID} = BSMAPI.backup.backup(true,false,"DailyFullBackup",{source:"Server",name:"Node.js"},["Daily"])
+
       // backupの消去
       await backup.removeOld()
       // ブロックログの消去もついでにやっちゃう
@@ -1617,8 +1648,7 @@ bds.restart()
 const startIntervalBackup = ()=>{
   if (config.backup.enabled) {
     setInterval(async() => {
-      const list = await backup.waitForPreparationsComplete(bds)
-      await backup.backup(list,false,false,onlinePlayer,bds);
+      BSMAPI.backup.backup(false,true,"IntervalBackup",{source:"Node.js"},["Interval"])
     }, 1000 * 60 * config.backup.interval);
   }
   bds.off("started",startIntervalBackup)
@@ -1642,7 +1672,7 @@ bds.on("started",()=>{
   bds.sendCommand(`send "${JSON.stringify({type:"syncConf","data":{pass:BDSsendPass,port:config.webUi.port}}).replaceAll("\"","'").replaceAll("\\","\\\\'")}"`,true)
   // 初回バックアップ
   backup.waitForPreparationsComplete(bds).then((list)=>{
-    backup.backup(list,false,true,onlinePlayer,bds)
+    backup.backup(list,false,true,onlinePlayer,bds,"InitServer")
   })
 })
 // BDS Spawn
@@ -1674,8 +1704,7 @@ bds.on("leave",async(json)=>{
   onlinePlayer.leave(json.name)
   LLtoDis(json.name,"logout")
   if (!bm.isbanned(json.name) && config.backup.leavePlayerBackup) {
-    const list = await backup.waitForPreparationsComplete(bds)
-    backup.backup(list,false,false,onlinePlayer,bds,"playerleave")
+    BSMAPI.backup.backup(false,true,"playerleave",{source:"LeavePlayer",name:json.name},["PlayerLeave"])
   }
   if (config.console.leavePlayerLogToConsole) console.log(chalk.bgBlue(`PlayerLeave:${json.name}`))
 })

@@ -258,7 +258,6 @@ class API {
         }
 
         const SQL = `SELECT * FROM blockevents ${conditions.length !== 0?"WHERE ":""}${conditions.join(" ")} ORDER BY time DESC LIMIT ?`
-        console.log(SQL)
         params.push(limit)
 
         /**@type {{time:number,actiontype:number,player:string,typeid:string,dimension:string,x:number,y:number,z:number}[]|undefined[]} */

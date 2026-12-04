@@ -30,6 +30,7 @@ class fetchBDS {
         this.folder = path.join(root,"temp","FetchBDS")
         this.BDS_path = BDS_path
         this.updating = false
+        this._events = {}
     }
     /**
      * BDSの最新バージョンをAPIから取得する
@@ -156,7 +157,7 @@ class fetchBDS {
             }
             // LinuxだけBDSに実行権限つける
             if (os.platform() === "linux" && OS === "Linux") {
-                fs.chmod(path.join(this.BDS_path,"bedrock_server"),0o755)
+                await fs.chmod(path.join(this.BDS_path,"bedrock_server"),0o755)
             }
             // ここで一応メモリ開放
             directory = null

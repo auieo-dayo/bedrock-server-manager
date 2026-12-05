@@ -96,7 +96,10 @@ export class Logger {
             version INTEGER NOT NULL
         );`)
 
-
+        // worldname + time
+        this.db.exec(`CREATE INDEX IF NOT EXISTS idx_backups_world_time ON backups(worldname, isdeleted, isfull, time DESC);`);
+        // 部分インデックス
+        this.db.exec(`CREATE INDEX IF NOT EXISTS idx_backups_deleted ON backups(deletedat DESC) WHERE isdeleted = 1;`)
     }
 
     /**
@@ -110,8 +113,9 @@ export class Logger {
      * @param {string} worldName 
      * @param {number|null} durationBackup 
      * @param {string} id 
+     * @param {object} metadata 
      */
-    Backup(id,isFull=false,isLocked=false,worldName,reason="",__tags=[],version=2,durationBackup=null,author=null,time) {
+    Backup(id,isFull=false,isLocked=false,worldName,reason="",__tags=[],version=2,durationBackup=null,author=null,time,metadata) {
         if (typeof isFull !== "boolean" ||
             typeof isLocked !== "boolean" ||
             typeof reason !== "string" ||
@@ -124,7 +128,8 @@ export class Logger {
         let t = time?time:Date.now()
 
         const prepare = this.db.prepare(`INSERT INTO backups (id,time,isfull,islocked,worldname,reason,tags,author,metadata,version) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-        const meta = {durationBackup}
+        let meta = {durationBackup}
+        if (typeof metadata === "object") meta = {...meta,...metadata} 
         if (!durationBackup) meta.durationBackup = undefined;
         prepare.run(ID,t,isFull?1:0,isLocked?1:0,worldName,reason,tags,JSON.stringify(author),JSON.stringify(meta),version)
         this.lastUpdate.backups = Date.now();

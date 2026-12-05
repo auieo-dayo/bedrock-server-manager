@@ -42,7 +42,7 @@ class API {
         this.fetchBDS = fetchBDS
 
         this.ban = new BanAPI(BanManager,this.BDSManager,this.PlayerStore)
-        this.backup = new BackupAPI(BackupManager,this.JobManager,this.BDSManager,this.PlayerStore)
+        this.backup = new BackupAPI(BackupManager,this.JobManager,this.BDSManager,this.PlayerStore,this.LogManager)
         this.db = new DBAPI(this.LogManager)
         this.BDS = new BDSAPI(this.BDSManager,this.configManager,this.JobManager,this.fetchBDS,utils)
     }

@@ -392,13 +392,67 @@ app.get('/api/getwstoken',(req,res,next)=>{
 const apisRouter = express.Router();
 
 // ログ
+// ?only=BDS|chat|server|death|cmd|PlayerJoin|PlayerLeave
+// ?ignone=BDS&ignone=chat
+// ?order=ASC|DSEC
+// ?findtype=reason|id&findvalue=hogehoge
+// ?page=1
+/**@typedef {{id:number,time:number,type:number,player:string|null,message:string|null,metadata:string|null}} EventsContent */
 apisRouter.get('/logs',(req,res,next)=>{
   try {
-    let limit = Number(req.query.limit)
-    if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 2000) limit = 250 
-    const logs = BSMAPI.getLog(limit);
-    res.type("application/json").send(logs)
+    const per = 300
+    let page = Number(req.query.page)
+    if (page < 1 || Number.isNaN(page)) page = 1;
+    const offset = (page-1) * per;
+
+    const conditions = []
+    const params = []
+    
+    // Only
+    if(req.query.only && typeof req.query.only === "string") {
+      const typeId = Logger.Types.events[req.query.only]
+      if (typeId) {
+        conditions.push("type = ?")
+        params.push(typeId)
+      }
+    }
+
+    // ignone
+    let ignone = req.query.ignone
+    const isIgnoneAllowed = (v)=>Object.keys(Logger.Types.events).includes(v)
+    if (ignone) {
+      // 一個だけなら
+      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
+        conditions.push(`${Logger.Types.events[ignone]}!=1`)
+      }
+      // 複数あるなら
+      if (Array.isArray(ignone)) {
+        for (const ign of ignone) {
+          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
+          conditions.push(`type != ?`)
+          params.push(Logger.Types.events[ignone])
+        }
+      } 
+    }
+
+    // order
+    let orderType = "DESC"
+    if (["DESC","ASC"].includes(req.query.order)) {
+      orderType = req.query.order
+    }
+
+    // find
+    if (["player","id","message"].includes(req.query.findtype) && typeof req.query.findvalue === "string") {
+      conditions.push(`${req.query.findtype} LIKE ?`)
+      params.push(`%${req.query.findvalue}%`)
+    }
+    /**@type {EventsContent[]} */
+    const result = logm.db.prepare(`SELECT * FROM events ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).all(...params)
+    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM events ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).get(...params)
+
+    res.type("application/json").send({success:true,page,total:count,maxPage:Math.ceil(count/per),data:result})
   }catch(e) {
+    res.type("application/json").send({success:false});
     next(e);
   }
 })
@@ -568,6 +622,24 @@ backupRouter.post('/restore',(req,res,next)=>{
   }
 })
 
+// Info
+backupRouter.get('/info/:backupid',(req,res,next)=>{
+  try {
+    const target = req.params.backupid
+    const info = BSMAPI.backup.BackupManager.getBackupFromID(target)
+    if (!info) {
+      return res.sendStatus(404)
+    } else {
+      return res.type("application/json").status(200).send(info)
+    }
+  } catch(e) {
+    if (e.message === "BackupRestore API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+
 // Export
 backupRouter.post('/export',(req,res,next)=>{
   try {
@@ -582,74 +654,182 @@ backupRouter.post('/export',(req,res,next)=>{
 })
 
 // List
+// ?only=full|locked|deleted
+// ?ignone=full&ignone=locked&ignone=deleted
+// ?order=ASC|DSEC
+// ?sort=time|daleteat
+// ?findtype=reason|id&findvalue=hogehoge
+// ?page=1
 backupRouter.get('/list',async(req,res,next)=>{
   try {
-    let isInculudeAllBackups = false
-    if (req.query.includeAllBackups) isInculudeAllBackups = true;
-    const list = await BSMAPI.backup.list(isInculudeAllBackups)
-    res.type("application/json").send(list)
+    const per = 300
+    let page = Number(req.query.page)
+    if (page < 1 || Number.isNaN(page)) page = 1;
+    const offset = (page-1) * per;
+
+    const conditions = []
+    const params = []
+    // Only
+    let onlyDeleted = false
+    if(req.query.only && typeof req.query.only === "string") {
+      switch(req.query.only) {
+        case "full": {
+          conditions.push("isfull=1")
+          break;
+        }
+        case "locked": {
+          conditions.push("islocked=1")
+          break;
+        }
+        case "deleted": {
+          conditions.push("isdeleted=1")
+          onlyDeleted = true
+          break;
+        }
+      }
+    }
+    
+    // ignone
+    let ignone = req.query.ignone
+    const isIgnoneAllowed = (v)=>["full","locked","deleted"].includes(v)
+    if (ignone) {
+      // 一個だけなら
+      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
+        conditions.push(`${ignone}!=1`)
+      }
+      // 複数あるなら
+      if (Array.isArray(ignone)) {
+        for (const ign of ignone) {
+          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
+          conditions.push(`${ign}!=1`)
+        }
+      } 
+    }
+
+    // order
+    let orderType = "DESC"
+    if (["DESC","ASC"].includes(req.query.order)) {
+      orderType = req.query.order
+    }
+
+    // sort
+    let sortType = "time"
+    if (["time","deletedat"].includes(req.query.sort)) {
+      if (req.query.sort === "deletedat" && onlyDeleted) {
+        sortType = "deletedat"
+      };
+    }
+
+    // find
+    if (["reason","id"].includes(req.query.findtype) && typeof req.query.findvalue === "string") {
+      conditions.push(`${req.query.findtype} LIKE ?`)
+      params.push(`%${req.query.findvalue}%`)
+    }
+
+    
+    const SQL = `SELECT * FROM backups ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY ${sortType} ${orderType} LIMIT ${per} OFFSET ${offset};`
+    /**@type {BackupContent[]|undefined[]} */
+    const result = logm.db.prepare(SQL).all(...params)
+
+    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM backups  ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY ${sortType} ${orderType} LIMIT ${per} OFFSET ${offset};`).get(...params)
+
+
+    res.type("application/json").send({success:true,page,total:count,maxPage:Math.ceil(count/per),data:result})
   }catch(e) {
-    if (e.message === "BackupExport API Validation Error") {
-      res.status(400).send("Validation Error")
-    } else next(e);
+    res.type("application/json").send({success:false});
+    next(e);
   }
 })
 
 apisRouter.use("/backup",backupRouter)
 
 // ブロックイベント
+// ?only=PlaceBlock|BreakBlock|ExplodeBlock
+// ?ignone=PlaceBlock&ignone=BreakBlock&ignone=ExplodeBlock
+// ?order=ASC|DSEC
+// ?findtype=typeid|id|player|dimension&findvalue=hogehoge
+// ?x=0&y=0&z=0
+// ?page=1
+/**@typedef {{id:number,action:number,player:string,time:number,typeid:string,dimension:string,x:number,y:number,z:number}} BlockEventContent */
 apisRouter.get('/blockevents',(req,res,next)=>{
   try {
-    let limit = Number(req.query.limit)
-    if (!Number.isSafeInteger(limit) || limit <= 0 || limit >= 3000) limit = 500
-    
-    // ?period[from]=<UNIXTimeStamp>&period[to]=<UNIXTimeStamp>
-    // ?block=minecraft:stone&block:minecraft:dirt
-    // ?actiontype=0&actiontype=1
-    const filter = {
-      block:[],
-      actiontype:[],
-      period: {from:null,to:null},
-      player:[]
-    }
-    // periodのfromとtoを軽く確認してから入れる
-    if (typeof req.query["period[from]"] === "string" &&
-       typeof req.query["period[to]"] === "string" &&
-       req.query["period[from]"].trim() !== "" &&
-       req.query["period[to]"].trim() !== "" &&
-       Number.isSafeInteger(Number(req.query["period[from]"])) &&
-       Number.isSafeInteger(Number(req.query["period[to]"])) ) {
-        filter.period.from = Number(req.query["period[from]"])
-        filter.period.to = Number(req.query["period[to]"])
-    }
-    // block
-    if (Array.isArray(req.query.block)) {
-      filter.block = req.query.block.filter((v)=>typeof v === "string")
-    } else if (typeof req.query.block === "string") {
-      filter.block.push(req.query.block)
-    }
-    // player
-    if (Array.isArray(req.query.player)) {
-      filter.player = req.query.player.filter((v)=>typeof v === "string")
-    } else if (typeof req.query.player === "string") {
-      filter.player.push(req.query.player)
-    }
-    // actiontype
-    [req.query.actiontype].flat().forEach((v) => {
-      if (
-        (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) &&
-        Number.isSafeInteger(Number(v))
-      ) {
-        filter.actiontype.push(Number(v));
-      }
-    });
+    const per = 300
+    let page = Number(req.query.page)
+    if (page < 1 || Number.isNaN(page)) page = 1;
+    const offset = (page-1) * per;
 
-    const blockevents = BSMAPI.getBlockEventLog(filter,limit)
-    res.type("application/json").send(blockevents)
+    const conditions = []
+    const params = []
+    
+    // Only
+    if(req.query.only && typeof req.query.only === "string") {
+      const typeId = Logger.Types.blockevents.actiontype[req.query.only]
+      if (typeId) {
+        conditions.push("type = ?")
+        params.push(typeId)
+      }
+    }
+
+    // ignone
+    let ignone = req.query.ignone
+    const isIgnoneAllowed = (v)=>Object.keys(Logger.Types.blockevents.actiontype).includes(v)
+    if (ignone) {
+      // 一個だけなら
+      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
+        conditions.push(`type != ?`)
+        params.push(ignone)
+      }
+      // 複数あるなら
+      if (Array.isArray(ignone)) {
+        for (const ign of ignone) {
+          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
+          conditions.push(`type != ?`)
+          params.push(ign)
+        }
+      } 
+    }
+
+    // order
+    let orderType = "DESC"
+    if (["DESC","ASC"].includes(req.query.order)) {
+      orderType = req.query.order
+    }
+
+    // find
+    if (["typeid","id","player"].includes(req.query.findtype) && typeof req.query.findvalue === "string") {
+      conditions.push(`${req.query.findtype} LIKE ?`)
+      params.push(`%${req.query.findvalue}%`)
+    }
+
+    if (typeof req.query.dimension === "string") {
+      conditions.push("dimension = ?")
+      params.push(req.query.dimension)
+    } 
+
+    const {x,y,z} = req.query
+    // Xの判定と条件追加
+    if (/^\d.$/.test(x)) {
+      conditions.push("x = ?")
+      params.push(x)
+    }
+    // Yの判定と条件追加
+    if (/^\d.$/.test(y)) {
+      conditions.push("y = ?")
+      params.push(y)
+    }
+    // Zの判定と条件追加
+    if (/^\d.$/.test(z)) {
+      conditions.push("z = ?")
+      params.push(z)
+    }
+  
+    /**@type {BlockEventContent[]} */
+    const result = logm.db.prepare(`SELECT * FROM blockevents ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).all(...params)
+    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM blockevents ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).get(...params)
+    res.type("application/json").send({success:true,page,total:count,maxPage:Math.ceil(count/per),data:result})
   }catch(e) {
-    if (e.message === "BlockEvent API Validation Error") {
-      res.status(400).send("Validation Error")
-    } else next(e);
+    res.type("application/json").send({success:false});
+    next(e);
   }
 })
 
@@ -1054,7 +1234,7 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
       const cachelist = getBackupCache()
       let blist = cachelist
       if (focused.value) {
-        blist = blist.filter((v)=>(v.name.toLowerCase().includes(focused.value) || v.value?.toLowerCase().includes(focused.value)) || blist )
+        blist = blist.filter((v)=>(v.name.toLowerCase().includes(focused.value) || v.value?.toLowerCase().includes(focused.value)))
       }
       const formattedChoices = blist.slice(0, 25).map((v) => ({
         name: String(v.name || '名称なし').slice(0, 100),
@@ -1273,11 +1453,11 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
     // List
     if (sub === "list") {
       await interaction.deferReply({content:`取得中...`})
-      const list = await BSMAPI.backup.list()
+      const list = await BSMAPI.backup.list(false,false)
       let md = "# Today's Backup List\n"
-      list.todaybackuplist.forEach((v)=>{
-        const backupDate = new Date(`${v.date.yyyy}/${v.date.MM}/${v.date.dd} ${v.date.hh}:${v.date.mm}:${v.date.ss}`);
-        md+=`- <t:${(backupDate.getTime()/1000).toFixed(0)}:S> (**${v.full ? "フル" : "差分"}**)\n`
+      list.forEach((backup)=>{
+        const backupDate = new Date(backup.time);
+        md+=`- <t:${(backupDate.getTime()/1000).toFixed(0)}:S> (**${backup.isfull ? "フル" : "差分"}**)\n`
       })
 
       return interaction.editReply({content:md})
@@ -1285,7 +1465,7 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
     
     // Export
     if (sub === "export") {
-      const target = Number(interaction.options.getString("target"))
+      const target = interaction.options.getString("target")
       const onEndExport = (jobid,isfailed,result)=>{
         if (jobid !== jobID) return; 
         JobManager.off("endJob",onEndExport)
@@ -1739,9 +1919,14 @@ bds.on('line', (line) => {
     if (json.type == "servercommand" && json.cmd == "backuplist") {
       const {source,isEntity} = json;
       (async()=>{
-        const json = await backup.getlist(source)
         if (!isEntity) return {skip:true}
-        bds.sendCommand(`send "${JSON.stringify(json).replaceAll("\"","'").replaceAll("\\","\\\\'")}"`,true)
+        const todayStart = new Date()
+        todayStart.setHours(0,0,0,0)
+        const todayEnd = new Date()
+        todayEnd.setHours(23,59,59,999)
+        /**@type {BackupContent[]} */
+        const result = logm.db.prepare("SELECT * FROM backups WHERE isdeleted != 1 time BETWEEN ? AND ? ORDER BY time DESC;").all(todayStart.getTime(),todayEnd.getTime())
+        bds.sendCommand(`send "${JSON.stringify({source,result}).replaceAll("\"","'").replaceAll("\\","\\\\'")}"`,true)
       })()
     }
 

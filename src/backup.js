@@ -3,13 +3,16 @@ import fs from "fs-extra"
 import path from "path"
 import chalk from "chalk"
 import {ZipArchive} from "archiver"
-import { v4, v7 } from "uuid"
+import { v5, v7 } from "uuid"
+const BSM_NAMESPACE = "42c297e4-28fe-48ec-84f4-238862881153";
+
+
 /**@import JobManager from "./jobManagaer.js" */
 /**@import Config from "./config.js" */
 /**@import BDSManager from "./BDS.js" */
 /**@import {Logger} from "./logger.js" */
 
-/**@typedef {{id:string,time:number,isfull:boolean,islocked:boolean,isdeleted:boolean,deleteat:number|null,worldname:string,reason:string,tags:string,author:string|null,metadata:string|null,version:1|2}} BackupContent */
+/**@typedef {{id:string,time:number,isfull:0|1,islocked:0|1,isdeleted:0|1,deleteat:number|null,worldname:string,reason:string,tags:string,author:string|null,metadata:string|null,version:1|2}} BackupContent */
 
 
 const pad = n => String(n).padStart(2, "0");
@@ -197,7 +200,7 @@ class Backup {
      */
     async backup(list,isfull=false,notskip=false,PlayerStore,bds,reason="unknown",author=null,tags=[]) {
         try {
-            if (this.isrestoring) return bds.sendCommand("save resume",true)
+            if (this.isrestoring || this.isbackuping) return bds.sendCommand("save resume",true)
             if (!this.config.backup.enabled) return bds.sendCommand("save resume",true)
             if (!list && !isfull) return bds.sendCommand("save resume",true)
             const elapsed = Date.now() - this.lastBackupForPlayerLeave;
@@ -275,12 +278,15 @@ class Backup {
                 }
 
             }
-            await fs.writeJSON(snapshotFile,newSnap,{spaces:2})
-            if (copyCount === 0) await fs.remove(fullpath);
-            this.lastBackup = Date.now()
-            if (reason === "playerleave") this.lastBackupForPlayerLeave = Date.now();
+
             times.end = Date.now()
-            this.logger.Backup(BackupID,isfull,false,this.worldname,reason,tags,2,times.end-times.start,author)
+            if (copyCount === 0) await fs.remove(fullpath);
+            if (copyCount !== 0) this.logger.Backup(BackupID,isfull,false,this.worldname,reason,tags,2,times.end-times.start,author);
+            await fs.writeJSON(snapshotFile,newSnap,{spaces:2})
+            
+            this.lastBackup = Date.now()
+
+            if (reason === "playerleave") this.lastBackupForPlayerLeave = Date.now();
             this.emit("BackupEnd")
             this.isbackuping = false
             if (bds) bds.sendCommand("save resume",true);
@@ -336,7 +342,8 @@ class Backup {
                         const item = {
                             fullpath: fullpath,
                             date: new Date(`${Number(yyyy)}/${Number(MM)}/${Number(dd)} ${Number(hh)}:${Number(mm)}:${Number(ss)}`).getTime(),
-                            full: isFull
+                            full: isFull,
+                            slashP: `${yyyy}/${MM}/${dd}/${folder}`
                         };
 
                         all_list.push(item);
@@ -345,14 +352,8 @@ class Backup {
             }
         }
 
-        all_list.sort((a, b) => {
-            return new Date(
-                a.date.yyyy, a.date.MM - 1, a.date.dd,
-                a.date.hh, a.date.mm, a.date.ss
-            ) - new Date(
-                b.date.yyyy, b.date.MM - 1, b.date.dd,
-                b.date.hh, b.date.mm, b.date.ss
-            );
+        all_list.sort((a, b) => {b
+            return new Date(a.date) - new Date(b.date);
         });
 
         return all_list
@@ -361,6 +362,8 @@ class Backup {
 
     async getRestoreApplyList(targetID) {
         const target = this.getBackupFromID(targetID)
+        if (!target) throw new Error("targetBackup is Not Found.")
+        if (target.isdeleted === 1) throw new Error("targetBackup is Deleted.");
         /**@type {BackupContent[]} */
         const list = []
 
@@ -551,7 +554,7 @@ class Backup {
             this.logger.db.prepare("UPDATE backups SET isdeleted = ?, deletedat = ? WHERE id = ?;").run(1,Date.now(),backup.id)
             // 消去
             await fs.remove(backupPath)
-            console.log(chalk.blue(`DeleteBackup: ${backup.id}(${date.getFullYear()}-${pad(date.getMonth()-1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())})`))
+            console.log(chalk.blue(`DeleteBackup: ${backup.id}(${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())})`))
         }
 
     }
@@ -563,12 +566,13 @@ class Backup {
         const yyyy_folders = []
         for (const v1 of v1List) {
             i++
-            const id = v4()
+            const id = v5(`${this.worldname}/${v1.slashP}`,BSM_NAMESPACE)
+            const isSaved = this.getBackupFromID(id) ? true : false;
             const {date,full,fullpath} = v1
             if (!yyyy_folders.includes(new Date(date).getFullYear())) yyyy_folders.push(new Date(date).getFullYear());
             console.log(chalk.green(`Moving V1Backup ${i}(${id})/${v1List.length}`))
+            if (!isSaved) this.logger.Backup(id,full,false,this.worldname,"FromV1Backups",["V1"],1,undefined,{source:"Node.js","name":"V1"},date,{fullpath});
             await fs.move(path.join(this.bpath,fullpath),path.join(this.bpath,id))
-            this.logger.Backup(id,full,false,this.worldname,"FromV1Backups",["V1"],1,undefined,{source:"Node.js","name":"V1"},date)
         }
         for (const yyyy of yyyy_folders) {
             await fs.remove(path.join(this.bpath,`${yyyy}`))

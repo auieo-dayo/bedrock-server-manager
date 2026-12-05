@@ -2,7 +2,9 @@
 /**@import BDSManager from "../BDS.js" */
 /**@import PlayerStore from "../playerList.js" */
 /**@import BackupManager from "../backup.js" */
+/**@import { Logger } from "../logger.js" */
 
+/**@import { BackupContent } from "../backup.js" */
 
 
 class BackupAPI {
@@ -12,12 +14,14 @@ class BackupAPI {
      * @param {JobManager} JobManager
      * @param {PlayerStore} PlayerStore
      * @param {BDSManager} BDSManager 
+     * @param {Logger} LogManager 
      */
-    constructor(BackupManager,JobManager,BDSManager,PlayerStore) {
+    constructor(BackupManager,JobManager,BDSManager,PlayerStore,LogManager) {
         this.BackupManager = BackupManager
         this.JobManager = JobManager
         this.BDSManager = BDSManager
         this.PlayerStore = PlayerStore
+        this.LogManager = LogManager
     }
 
     /**
@@ -98,9 +102,26 @@ class BackupAPI {
         return {jobID}
     }
 
-    async list(isInculudeAllBackups=false) {
-        const {data} = await this.BackupManager.getlist("",isInculudeAllBackups);
-        return data
+    async list(isInculudeAllBackups=false,isInculudeDeletedBackups=false) {
+        const conditions = []
+        const params = []
+
+        if (!isInculudeAllBackups) {
+            const todayStart = new Date()
+            todayStart.setHours(0,0,0,0)
+            const todayEnd = new Date()
+            todayEnd.setHours(23,59,59,999)
+            conditions.push("time BETWEEN ? AND ?")
+            params.push(todayStart.getTime(),todayEnd.getTime())
+        }
+
+        if (!isInculudeDeletedBackups) {
+            conditions.push("isdeleted != ?")
+            params.push("1")
+        }
+        /**@type {BackupContent[]} */
+        const result = this.LogManager.db.prepare(`SELECT * FROM backups ${conditions[0] ?"WHERE ":""} ${conditions.join(" AND ")} ORDER BY time DESC;`).all(...params)
+        return result
     }
 
 }

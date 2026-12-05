@@ -301,14 +301,13 @@ system.beforeEvents.startup.subscribe((ev)=>{
 
                 let text = "§aバックアップリスト(本日分)§r\n"
                 const sourcePlayer = world.getAllPlayers().find((v)=>v.name === source)
-                const today = []
 
                 for (const backup of result) {
                     const date = new Date(backup.time)
                     const dateText = `${date.getFullYear()}/${String(date.getMonth()+1).padStart(2,"0")}/${String(date.getDate()).padStart(2,"0")} ${String(date.getHours()).padStart(2,"0")}:${String(date.getMinutes()).padStart(2,"0")}:${String(date.getSeconds()).padStart(2,"0")}`
                     text+=`§c${dateText}§r (§l${backup.isfull ? "フル" : "差分"}§r)`
                 }
-                text+=`\n\n§6§n全期間:${data.allbackup} | 本日分:${result.length}§r`
+                text+=`\n\n§6§n本日分合計件数:${result.length}§r`
                 sourcePlayer.sendMessage(text)
             } else if (json.type == "getplayerinfo") {
                 const {playername,jobID} = json

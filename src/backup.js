@@ -352,7 +352,7 @@ class Backup {
             }
         }
 
-        all_list.sort((a, b) => {b
+        all_list.sort((a, b) => {
             return new Date(a.date) - new Date(b.date);
         });
 

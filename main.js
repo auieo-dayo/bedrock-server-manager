@@ -262,6 +262,7 @@ app.post('/api/bds/send',async (req,res,next)=>{
         if (action === 0) logm.PlaceBlock(source,typeid,dim,location)
         if (action === 1) logm.BreakBlock(source,typeid,dim,location)
         if (action === 2) logm.ExplodeBlock(source,dim,location,body.blocks)
+        WSbroadcast({type:"blockLog",action,data:{...body,action:undefined}})
         res.status(200).type("json").send({"status":true})
         break;
       }
@@ -423,7 +424,8 @@ apisRouter.get('/logs',(req,res,next)=>{
     if (ignone) {
       // 一個だけなら
       if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
-        conditions.push(`${Logger.Types.events[ignone]}!=1`)
+        conditions.push(`type != ?`)
+        params.push(Logger.Types.events[ignone])
       }
       // 複数あるなら
       if (Array.isArray(ignone)) {
@@ -691,17 +693,18 @@ backupRouter.get('/list',async(req,res,next)=>{
     
     // ignone
     let ignone = req.query.ignone
-    const isIgnoneAllowed = (v)=>["full","locked","deleted"].includes(v)
+    const isIgnoneAllowed = (v)=>["full","locked","deleted"].includes(v);
+    const ignoneIdToDBId = (v)=>({full:"isfull",locked:"islocked",deleted:"isdeleted"}[v])
     if (ignone) {
       // 一個だけなら
       if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
-        conditions.push(`${ignone}!=1`)
+        conditions.push(`${ignoneIdToDBId(ignone)}!=1`)
       }
       // 複数あるなら
       if (Array.isArray(ignone)) {
         for (const ign of ignone) {
           if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
-          conditions.push(`${ign}!=1`)
+          conditions.push(`${ignoneIdToDBId(ign)}!=1`)
         }
       } 
     }
@@ -773,18 +776,19 @@ apisRouter.get('/blockevents',(req,res,next)=>{
     // ignone
     let ignone = req.query.ignone
     const isIgnoneAllowed = (v)=>Object.keys(Logger.Types.blockevents.actiontype).includes(v)
+    const ignoneIdToDBId = (v)=>(Logger.Types.blockevents.actiontype[v])
     if (ignone) {
       // 一個だけなら
       if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
-        conditions.push(`type != ?`)
-        params.push(ignone)
+        conditions.push(`actiontype != ?`)
+        params.push(ignoneIdToDBId(ignone))
       }
       // 複数あるなら
       if (Array.isArray(ignone)) {
         for (const ign of ignone) {
           if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
-          conditions.push(`type != ?`)
-          params.push(ign)
+          conditions.push(`actiontype != ?`)
+          params.push(ignoneIdToDBId(ign))
         }
       } 
     }
@@ -808,17 +812,17 @@ apisRouter.get('/blockevents',(req,res,next)=>{
 
     const {x,y,z} = req.query
     // Xの判定と条件追加
-    if (/^\d.$/.test(x)) {
+    if (/^-?\d+(?:\.\d+)?$/.test(x)) {
       conditions.push("x = ?")
       params.push(x)
     }
     // Yの判定と条件追加
-    if (/^\d.$/.test(y)) {
+    if (/^-?\d+(?:\.\d+)?$/.test(y)) {
       conditions.push("y = ?")
       params.push(y)
     }
     // Zの判定と条件追加
-    if (/^\d.$/.test(z)) {
+    if (/^-?\d+(?:\.\d+)?$/.test(z)) {
       conditions.push("z = ?")
       params.push(z)
     }
@@ -1925,7 +1929,7 @@ bds.on('line', (line) => {
         const todayEnd = new Date()
         todayEnd.setHours(23,59,59,999)
         /**@type {BackupContent[]} */
-        const result = logm.db.prepare("SELECT * FROM backups WHERE isdeleted != 1 time BETWEEN ? AND ? ORDER BY time DESC;").all(todayStart.getTime(),todayEnd.getTime())
+        const result = logm.db.prepare("SELECT * FROM backups WHERE isdeleted != 1 time AND BETWEEN ? AND ? ORDER BY time DESC;").all(todayStart.getTime(),todayEnd.getTime())
         bds.sendCommand(`send "${JSON.stringify({source,result}).replaceAll("\"","'").replaceAll("\\","\\\\'")}"`,true)
       })()
     }

@@ -412,7 +412,7 @@ apisRouter.get('/logs',(req,res,next)=>{
     // Only
     if(req.query.only && typeof req.query.only === "string") {
       const typeId = Logger.Types.events[req.query.only]
-      if (typeId) {
+      if (Object.keys(Logger.Types.events).includes(req.query.only)) {
         conditions.push("type = ?")
         params.push(typeId)
       }
@@ -769,7 +769,7 @@ apisRouter.get('/blockevents',(req,res,next)=>{
       const typeId = Logger.Types.blockevents.actiontype[req.query.only]
       if (typeId) {
         conditions.push("type = ?")
-        params.push(typeId)
+        params.push(Logger.Types.blockevents.actiontype[typeId])
       }
     }
 
@@ -1929,7 +1929,7 @@ bds.on('line', (line) => {
         const todayEnd = new Date()
         todayEnd.setHours(23,59,59,999)
         /**@type {BackupContent[]} */
-        const result = logm.db.prepare("SELECT * FROM backups WHERE isdeleted != 1 time AND BETWEEN ? AND ? ORDER BY time DESC;").all(todayStart.getTime(),todayEnd.getTime())
+        const result = logm.db.prepare("SELECT * FROM backups WHERE isdeleted != 1 AND time BETWEEN ? AND ? ORDER BY time DESC;").all(todayStart.getTime(),todayEnd.getTime())
         bds.sendCommand(`send "${JSON.stringify({source,result}).replaceAll("\"","'").replaceAll("\\","\\\\'")}"`,true)
       })()
     }

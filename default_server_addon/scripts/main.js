@@ -305,7 +305,7 @@ system.beforeEvents.startup.subscribe((ev)=>{
                 for (const backup of result) {
                     const date = new Date(backup.time)
                     const dateText = `${date.getFullYear()}/${String(date.getMonth()+1).padStart(2,"0")}/${String(date.getDate()).padStart(2,"0")} ${String(date.getHours()).padStart(2,"0")}:${String(date.getMinutes()).padStart(2,"0")}:${String(date.getSeconds()).padStart(2,"0")}`
-                    text+=`§c${dateText}§r (§l${backup.isfull ? "フル" : "差分"}§r)`
+                    text+=`§c${dateText}§r (§l${backup.isfull ? "フル" : "差分"}§r)\n`
                 }
                 text+=`\n\n§6§n本日分合計件数:${result.length}§r`
                 sourcePlayer.sendMessage(text)

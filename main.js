@@ -767,7 +767,7 @@ apisRouter.get('/blockevents',(req,res,next)=>{
     // Only
     if(req.query.only && typeof req.query.only === "string") {
       const typeId = Logger.Types.blockevents.actiontype[req.query.only]
-      if (typeId) {
+      if (Object.keys(Logger.Types.blockevents.actiontype).includes(req.query.only)) {
         conditions.push("actiontype = ?")
         params.push(typeId)
       }

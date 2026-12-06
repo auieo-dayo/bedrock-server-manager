@@ -17,7 +17,7 @@ BSM は Node.js ベースの BDS (Bedrock Dedicated Server) 管理ツールで�
 - Discord への通知（設定時）
 - 自動バックアップ（差分）
 - Web ダッシュボードと RESTAPI
-- WebSocket によるリアルタイムログ/コマンド送信
+- WebSocket によるリアルタイムログ、ブロックイベント、CPU/メモリ、TPS/MSPTの配信とコマンド送信
 - ディスコードからによるBDSの半自動アップデート
 
 ## ドキュメント
@@ -73,7 +73,7 @@ Discord Botを有効にしてBotトークンとギルドIDを設定すると、�
 
 | コマンド | 用途 |
 | --- | --- |
-| `/pl` | オンラインプレイヤー一覧 |
+| `/pl` | オンラインプレイヤー一覧とTPS/MSPT |
 | `/playerinfo gamertag:<名前>` | プレイヤー情報（`toAdmin.playerInfo.enabled` が有効な場合） |
 | `/playerdeath gamertag:<名前> [limit:<件数>]` | 死亡ログ（既定10件、最大19件。`toAdmin.deathInfo.enabled` が有効な場合） |
 | `/log [limit:<件数>]` | BDSログ（既定10件、最大30件） |
@@ -88,6 +88,19 @@ Discord Botを有効にしてBotトークンとギルドIDを設定すると、�
 | `/debug forcerestart` | 確認ボタンを表示してBDSを強制再起動 |
 
 各コマンドは `src/setGuildCommands.js` で定義されています。実行先チャンネルや機能の有効・無効は `config/config.js` のDiscord通知設定に従います。詳しくは[設定ドキュメント](docs/config.md)を参照してください。
+
+## Minecraft内コマンド
+
+既定アドオンを導入すると、`Game Directors` 権限で次のコマンドを実行できます。
+
+| コマンド | 用途 |
+| --- | --- |
+| `/auieo:backup` | 差分バックアップを開始 |
+| `/auieo:backup true` | フルバックアップを開始 |
+| `/auieo:backuplist` | 本日のバックアップ一覧を表示 |
+| `/auieo:addonreload` | 既定アドオンをコピーしてアドオンを再読み込み |
+
+プレイヤー一覧にはTPS/MSPTも表示されます。Web APIのページングや検索パラメータは[APIドキュメント](docs/API.md)、WebSocketの追加イベントは[WebSocketドキュメント](docs/Websocket.md)を参照してください。
 
 
 ---

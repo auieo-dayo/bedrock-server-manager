@@ -20,6 +20,14 @@ export const Types = {
             BreakBlock:1,
             ExplodeBlock:2
         }
+    },
+    jobs: {
+        state: {
+            Running: 0,
+            Ended: 1,
+            Failed: 2,
+            Interrupted: 3,
+        }
     }
 }
 
@@ -100,6 +108,28 @@ export class Logger {
         this.db.exec(`CREATE INDEX IF NOT EXISTS idx_backups_world_time ON backups(worldname, isdeleted, isfull, time DESC);`);
         // 部分インデックス
         this.db.exec(`CREATE INDEX IF NOT EXISTS idx_backups_deleted ON backups(deletedat DESC) WHERE isdeleted = 1;`)
+            
+        // Job
+        this.db.exec(`CREATE TABLE IF NOT EXISTS jobs (
+            id TEXT PRIMARY KEY NOT NULL,
+            type TEXT NOT NULL,
+            state INTEGER NOT NULL,
+            result TEXT NOT NULL,
+            message TEXT NOT NULL,
+            createat INTEGER NOT NULL,
+            lastupdateat INTEGER NOT NULL
+        );`)
+
+    
+    }
+    /**
+     * 
+     * @param {string} id 
+     * @param {string} type 
+     */
+    Jobs(id,type) {
+        if (!id) throw new Error("Jobs Logger ValidationError"); 
+        this.db.prepare("INSERT INTO jobs (id,type,state,result,message,createat,lastupdateat) VALUES (?,?,?,?,?,?,?)").run(id,type,Types.jobs.state.Running,JSON.stringify({}),"Started Job.",Date.now(),Date.now())
     }
 
     /**

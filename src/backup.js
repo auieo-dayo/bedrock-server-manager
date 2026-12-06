@@ -458,10 +458,6 @@ class Backup {
         }catch(e){
             this.JobManager.endJob(jobid,true,{path:``})
             throw e
-        } finally {
-            setTimeout(()=>{
-                this.JobManager.deleteJob(jobid)
-            },this.exportedBackupRemoveTime)
         }
     }
     async exportedBackupRemove() {

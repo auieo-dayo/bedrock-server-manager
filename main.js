@@ -29,13 +29,12 @@ import serverUdpPorts from "./src/sup-parse.js"
 import BsmAPI from "./src/apis.js"
 
 /**@import {BackupContent} "./src/backup.js" */
+/**@import { JobContent, ParsedJobContent } "./src/jobManagaer.js" */
 
 // project-root
 
 const root = import.meta.dirname
 
-// JobManager
-const JobManager = new jobmanager()
 
 // BDS PlayerStore
 
@@ -60,12 +59,14 @@ let worldname = process.env["level-name"]
 let servername = process.env["server-name"]
 
 
-
-// time
-
 const dbpath = path.join(root,"datas","app.db")
 await fs.ensureDir(path.dirname(dbpath))
 const logm = new Logger.Logger(dbpath,config)
+
+// JobManager
+const JobManager = new jobmanager(logm)
+
+
 
 // BackupManager
 const backup_path = path.join(root,"backup",servername,worldname)
@@ -450,7 +451,7 @@ apisRouter.get('/logs',(req,res,next)=>{
     }
     /**@type {EventsContent[]} */
     const result = logm.db.prepare(`SELECT * FROM events ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).all(...params)
-    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM events ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).get(...params)
+    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM events ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")};`).get(...params)
 
     res.type("application/json").send({success:true,page,total:count,maxPage:Math.ceil(count/per),data:result})
   }catch(e) {
@@ -734,7 +735,7 @@ backupRouter.get('/list',async(req,res,next)=>{
     /**@type {BackupContent[]|undefined[]} */
     const result = logm.db.prepare(SQL).all(...params)
 
-    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM backups  ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY ${sortType} ${orderType} LIMIT ${per} OFFSET ${offset};`).get(...params)
+    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM backups  ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")};`).get(...params)
 
 
     res.type("application/json").send({success:true,page,total:count,maxPage:Math.ceil(count/per),data:result})
@@ -829,7 +830,7 @@ apisRouter.get('/blockevents',(req,res,next)=>{
   
     /**@type {BlockEventContent[]} */
     const result = logm.db.prepare(`SELECT * FROM blockevents ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).all(...params)
-    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM blockevents ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY time ${orderType} LIMIT ${per} OFFSET ${offset};`).get(...params)
+    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM blockevents ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")};`).get(...params)
     res.type("application/json").send({success:true,page,total:count,maxPage:Math.ceil(count/per),data:result})
   }catch(e) {
     res.type("application/json").send({success:false});
@@ -964,11 +965,80 @@ app.get("/temp/ExportBackup/:file",async(req,res,next)=>{
 
   }catch(e){next(e)}
 })
-app.get("/api/jobs/:jobid",(req,res,next)=>{
+app.get("/api/jobs/list",(req,res,next)=>{
+  try {
+    const per = 300
+    let page = Number(req.query.page)
+    if (page < 1 || Number.isNaN(page)) page = 1;
+    const offset = (page-1) * per;
+
+    const conditions = []
+    const params = []
+
+    // Only
+    if(req.query.only && typeof req.query.only === "string") {
+      const typeId = Logger.Types.jobs.state[req.query.only]
+      if (Object.keys(Logger.Types.jobs.state).includes(req.query.only)) {
+        conditions.push("state = ?")
+        params.push(typeId)
+      }
+    }  
+    
+    // ignone
+    let ignone = req.query.ignone
+    const isIgnoneAllowed = (v)=>Object.keys(Logger.Types.jobs.state).includes(v)
+    if (ignone) {
+      // 一個だけなら
+      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
+        conditions.push(`state != ?`)
+        params.push(Logger.Types.jobs.state[ignone])
+      }
+      // 複数あるなら
+      if (Array.isArray(ignone)) {
+        for (const ign of ignone) {
+          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
+          conditions.push(`state != ?`)
+          params.push(Logger.Types.jobs.state[ignone])
+        }
+      } 
+    }
+
+    // order
+    let orderType = "DESC"
+    if (["DESC","ASC"].includes(req.query.order)) {
+      orderType = req.query.order
+    }
+
+    // sort
+    let sortType = "createat"
+    if (["createat","lastupdateat"].includes(req.query.sort)) {
+      sortType = req.query.sort
+    }
+
+    // find
+    if (["id","type"].includes(req.query.findtype) && typeof req.query.findvalue === "string") {
+      conditions.push(`${req.query.findtype} LIKE ?`)
+      params.push(`%${req.query.findvalue}%`)
+    }
+
+    const SQL = `SELECT * FROM jobs ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")} ORDER BY ${sortType} ${orderType} LIMIT ${per} OFFSET ${offset};`
+    /**@type {JobContent[]} */
+    const __result = logm.db.prepare(SQL).all(...params)
+    /**@type {ParsedJobContent[]} */
+    const result = __result.map((v)=>({...v,result:JSON.parse(v.result)}))
+
+    const {count} = logm.db.prepare(`SELECT COUNT(*) AS count FROM jobs ${conditions.length!==0?"WHERE ":""}${conditions.join(" AND ")};`).get(...params)
+    res.type("application/json").send({success:true,page,total:count,maxPage:Math.ceil(count/per),data:result})
+
+  }catch(e){next(e)}
+})
+
+
+app.get("/api/jobs/info/:jobid",(req,res,next)=>{
   try {
     const jobid = req.params.jobid
     const job = JobManager.getJob(jobid)
-    return res.send(job)
+    return res.send({...job,result:JSON.parse(job.result)})
   }catch(e){next(e)}
 })
 

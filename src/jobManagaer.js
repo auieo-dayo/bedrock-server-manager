@@ -1,10 +1,18 @@
 import { v7 } from "uuid"
+import { Types as LoggerType } from "./logger.js"
+/**@import {Logger} from "./logger.js" */
 
 /**@typedef {"endJob"|"middleJob"} Event */
+/**@typedef {{id:string,type:string,state:number,result:string,message:string,createat:number,lastupdateat:number}|undefined} JobContent */
+/**@typedef {{id:string,type:string,state:number,result:object,message:string,createat:number,lastupdateat:number}|undefined} ParsedJobContent */
 
 class jobManager {
-    constructor() {
-        this.jobs = new Map()
+    /**
+     * 
+     * @param {Logger} Logger 
+     */
+    constructor(Logger) {
+        this.logger = Logger
         this._events = {
             endJob: []
         }
@@ -15,14 +23,7 @@ class jobManager {
      */
     addJob(jobType) {
         const jobid = v7()
-        let result = {}
-        switch(jobType) {
-            case "ExportBackup": {
-                result = {path:""}
-                break;
-            }
-        }
-        this.jobs.set(jobid,{jobType,id:jobid,ended:false,isfailed:false,result,updateAt:Date.now()})
+        this.logger.Jobs(jobid,jobType)
         return jobid
     }
 
@@ -32,12 +33,10 @@ class jobManager {
      * @param {string} message   
      */
     middleJob(jobid,isfailed,message) {
-        /**
-         * @type {{jobType:string,id:string,ended:boolean,isfailed:boolean,result:object}|undefined}
-         */
-        const job = this.jobs.get(jobid)
+        const job = this.getJob(jobid)
         if (!job) return undefined;
-        this.jobs.set(jobid,{...job,ended:false,isfailed,message,updateAt:Date.now()})
+        const state = isfailed ? LoggerType.jobs.state.Failed : LoggerType.jobs.state.Running;
+        this.logger.db.prepare("UPDATE jobs SET state = ?, message = ?, lastupdateat = ? WHERE id = ?;").run(state,message,Date.now(),jobid)
         this.emit("middleJob",jobid,isfailed,{},message)
         return job
     }
@@ -45,38 +44,23 @@ class jobManager {
      * @param {string} jobid
      * @param {boolean} isfailed
      * @param {object} result   
-     * @param {string} message 
+     * @param {string} __message 
      */
-    endJob(jobid,isfailed,result,message) {
-        /**
-         * @type {{jobType:string,id:string,ended:boolean,isfailed:boolean,result:object}|undefined}
-         */
-        const job = this.jobs.get(jobid)
+    endJob(jobid,isfailed,result,__message) {
+        const job = this.getJob(jobid)
         if (!job) return undefined;
-        this.jobs.set(jobid,{...job,ended:true,isfailed,result,updateAt:Date.now(),message})
+        const message = typeof __message === "string" ? __message : job.message
+        const state = isfailed ? LoggerType.jobs.state.Failed : LoggerType.jobs.state.Ended;
+        this.logger.db.prepare("UPDATE jobs SET state = ?, message = ?, lastupdateat = ?, result = ? WHERE id = ?;").run(state,message,Date.now(),JSON.stringify(result),jobid)
         this.emit("endJob",jobid,isfailed,result,message)
         return job
     }
     /**
      * @param {string} jobid 
      */
-    deleteJob(jobid) {
-        /**
-         * @type {{jobType:string,id:string,ended:boolean,result:object}|undefined}
-         */
-        const job = this.jobs.get(jobid)
-        if (!job) return undefined;
-        this.jobs.delete(jobid)
-        return job
-    }
-    /**
-     * @param {string} jobid 
-     */
     getJob(jobid) {
-        /**
-         * @type {{jobType:string,id:string,ended:boolean,isfailed:boolean,result:object}|undefined}
-         */
-        const job = this.jobs.get(jobid)
+        /**@type {JobContent} */
+        const job = this.logger.db.prepare("SELECT * FROM jobs WHERE id = ?;").get(jobid)
         return job
     }
 

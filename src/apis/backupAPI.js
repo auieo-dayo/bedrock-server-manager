@@ -28,20 +28,22 @@ class BackupAPI {
      * 
      * @param {boolean|undefined} fullBackup
      * @param {string|undefined} reason  
-     * @param {{source:"Minecraft"|"Discord"|"LeavePlayer"|"Node.js",name:string|undefined}|null} author
+     * @param {{source:"Minecraft"|"Discord"|"LeavePlayer"|"Node.js",name:string|undefined}|null} __author
      * @param {string[]} tags
      * @param {boolean} allowSkip 
      */
-    backup(fullBackup=false,allowSkip=false,reason,author=null,tags=[]) {
+    backup(fullBackup=false,allowSkip=false,reason,__author=null,tags=[]) {
         const jobID = this.JobManager.addJob("Backup");
         (async()=> {
             try {
                 const list = await this.BackupManager.waitForPreparationsComplete(this.BDSManager)
                 this.JobManager.middleJob(jobID,false,"PreparationsComplete")
-                await this.BackupManager.backup(list,fullBackup,allowSkip?false:true,this.PlayerStore,this.BDSManager,reason ? reason : "fromAPI",author,tags)
-                this.JobManager.endJob(jobID,false,{fullBackup,reason:reason?reason:"fromAPI"})
+                await this.BackupManager.backup(list,fullBackup,allowSkip?false:true,this.PlayerStore,this.BDSManager,reason ? reason : "fromAPI",__author,tags)
+                let author = {}
+                if (typeof __author === "object") author = __author
+                this.JobManager.endJob(jobID,false,{fullBackup,reason:reason?reason:"fromAPI",author},"EndBackup")
             } catch(e) {
-                this.JobManager.endJob(jobID,true,e)
+                this.JobManager.endJob(jobID,true,e,"Error Backup")
                 throw e
             }
         })()

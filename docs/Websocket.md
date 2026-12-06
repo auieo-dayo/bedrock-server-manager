@@ -21,6 +21,22 @@ HTTPSで公開している場合は `wss://` を使用します。トークン�
 
 ログイベントには `BDS`, `chat`, `death`, `PlayerJoin`, `PlayerLeave`, `server` などがあります。`data` はイベントに応じた文字列です。
 
+ブロックイベントは `blockLog` で通知されます。`action` は `0`（設置）、`1`（破壊）、`2`（爆発による破壊）です。`data` にはイベント情報が入り、爆発時は `blocks` 配列に対象ブロックが含まれます。
+
+```json
+{
+  "type": "blockLog",
+  "action": 0,
+  "data": {
+    "type": "blockEvent",
+    "typeid": "minecraft:stone",
+    "dim": "minecraft:overworld",
+    "source": "Player1",
+    "location": {"x": 1, "y": 64, "z": 2}
+  }
+}
+```
+
 ジョブの進捗通知:
 
 ```json
@@ -35,7 +51,7 @@ HTTPSで公開している場合は `wss://` を使用します。トークン�
 
 `result` はジョブ種別ごとの結果です。失敗時は `isfailed` が `true` になります。
 
-CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに、TPS・MSPTは`type: "tickInfo"`約1秒ごとに配信されます。
+CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに配信されます。TPS・MSPTは `type: "tickInfo"` としてBDSアドオンから約1秒ごと（20 tickごと）に配信されます。TPSとMSPTの値は文字列です。
 
 ```json
 {
@@ -43,6 +59,10 @@ CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに、TPS・MS
   "cpuPercent": "12",
   "memory": {"percent":"53","free":"7.50","total":"16.00"}
 }
+```
+
+```json
+{"type":"tickInfo","tps":"20.00","mspt":"50.00"}
 ```
 
 ## クライアントからのコマンド送信

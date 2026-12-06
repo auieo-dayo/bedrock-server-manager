@@ -17,6 +17,7 @@ Web API は `config/config.js` の `webUi.port`（既定値 `3000`）で公開�
 | `POST` | `/api/ban/pardon` | BAN解除 |
 | `POST` | `/api/backup/backup` | バックアップ開始 |
 | `POST` | `/api/backup/restore` | バックアップ復元開始 |
+| `GET` | `/api/backup/info/:backupid` | バックアップ詳細 |
 | `POST` | `/api/backup/export` | バックアップ書き出し開始 |
 | `GET` | `/api/backup/list` | バックアップ一覧 |
 | `GET` | `/api/blockevents` | ブロックイベントログ |
@@ -36,9 +37,19 @@ JSONを送る `POST` リクエストには `Content-Type: application/json` を�
 
 ## ログとプレイヤー
 
-### `GET /api/logs?limit=250`
+### `GET /api/logs`
 
-`limit` は取得件数です。省略時は `250`、1〜1999以外の値も `250` に戻ります。新しいログから順に返します。各レコードにはDB由来の `id`, `time`, `type`, `player`, `message`, `metadata` などが含まれ、`type` は名前に変換されます。チャットログには `message` と表示用の `data` が追加されます。
+1ページあたり300件を返します。`page` は1始まりで、省略時または1未満・数値でない場合は1です。既定では新しい順です。
+
+| クエリ | 説明 |
+| --- | --- |
+| `page` | ページ番号（1始まり、300件/ページ） |
+| `only` | イベント種別を1つ指定: `BDS`, `chat`, `server`, `death`, `cmd`, `PlayerJoin`, `PlayerLeave` |
+| `ignone` | 除外するイベント種別を1つ指定します。パラメータ名はこの綴りです。 |
+| `order` | `ASC` または `DESC`（既定値）。 |
+| `findtype`, `findvalue` | `findtype` は `player`, `id`, `message` のいずれか。`findvalue` を部分一致検索します。 |
+
+応答は `{ "success": true, "page": 1, "total": 900, "maxPage": 3, "data": [...] }` です。`data` の各要素はSQLiteのイベント行で、`id`, `time`, 数値の `type`, `player`, `message`, `metadata` を含みます。`metadata` はJSON文字列です。
 
 ### `GET /api/onlinelist`
 
@@ -99,34 +110,57 @@ BAN一覧を返します。
 ### `POST /api/backup/restore`
 
 ```json
-{"target":1766250000000}
+{"target":"019b4d20-7a00-7000-8000-000000000001"}
 ```
 
-`target` に復元対象バックアップの識別値を指定します。開始時に `202` と `jobID` を返します。復元中はBDSが停止・再起動します。
+`target` に `/api/backup/list` で取得したバックアップIDを指定します。開始時に `202` と `jobID` を返します。復元中はBDSが停止・再起動します。
+
+### `GET /api/backup/info/:backupid`
+
+バックアップIDに対応するSQLiteのレコードを返します。レコードには `id`, `time`, `isfull`, `islocked`, `isdeleted`, `deletedat`, `worldname`, `reason`, `tags`, `author`, `metadata`, `version` が含まれます。存在しないIDは `404` です。
 
 ### `POST /api/backup/export`
 
-`{"target":1766250000000}` のように対象を指定します。開始時に `202` と `jobID` を返します。ジョブ完了後、結果の `path` から `/temp/ExportBackup/:file` にアクセスしてZIPを取得できます。
+`{"target":"019b4d20-7a00-7000-8000-000000000001"}` のように対象バックアップIDを指定します。開始時に `202` と `jobID` を返します。ジョブ完了後、結果の `path` から `/temp/ExportBackup/:file` にアクセスしてZIPを取得できます。
 
-### `GET /api/backup/list?includeAllBackups=true`
+### `GET /api/backup/list`
 
-バックアップ一覧を返します。既定では本日の一覧を含む通常の一覧です。`includeAllBackups` クエリを指定すると全件を含めます。
+1ページあたり300件のバックアップレコードを返します。`page` は1始まりで、既定値は1。応答はログAPIと同じ `{success,page,total,maxPage,data}` 形式です。
+
+| クエリ | 説明 |
+| --- | --- |
+| `page` | ページ番号（1始まり、300件/ページ） |
+| `only` | `full`, `locked`, `deleted` のいずれかで絞り込み |
+| `ignone` | `full`, `locked`, `deleted` を除外。複数指定可。この綴りのパラメータ名です。 |
+| `order` | `ASC` または `DESC`（既定値）。 |
+| `sort` | `time` または `deletedat`。`deletedat` は `only=deleted` のときに適用されます。 |
+| `findtype`, `findvalue` | `findtype` は `reason` または `id`。`findvalue` を部分一致検索します。 |
+
+### `GET /api/backup/list` の例
+
+```text
+/api/backup/list?page=2&only=full&order=ASC
+```
 
 ## ブロックイベント
 
 ### `GET /api/blockevents`
 
+1ページあたり300件を返します。`page` は1始まりで、既定値は1。既定の並び順は新しい順です。
+
 | クエリ | 説明 |
 | --- | --- |
-| `limit` | 取得件数。既定値 `500`、1〜2999以外は `500`。 |
-| `block` | ブロックID。複数指定可（`?block=minecraft:stone&block=minecraft:dirt`）。 |
-| `player` | プレイヤー名。複数指定可。 |
-| `actiontype` | 数値のイベント種別。複数指定可。`0` 設置、`1` 破壊、`2` 爆発破壊。 |
-| `period[from]`, `period[to]` | UNIXミリ秒の開始・終了時刻。両方を指定。 |
+| `page` | ページ番号（1始まり、300件/ページ） |
+| `only` | `PlaceBlock`, `BreakBlock`, `ExplodeBlock` のいずれかで絞り込み |
+| `ignone` | 上記イベント種別を除外。複数指定可。この綴りのパラメータ名です。 |
+| `order` | `ASC` または `DESC`（既定値）。 |
+| `findtype`, `findvalue` | `findtype` は `typeid`, `id`, `player` のいずれか。`findvalue` を部分一致検索します。 |
+| `dimension` | ディメンションIDとの完全一致 |
+| `x`, `y`, `z` | 指定した座標と一致するイベントに絞り込み。軸ごとに指定できます。 |
 
-結果は `time` の降順です。各要素は `time`, `actiontype`, `player`, `typeid`, `dimension`, `x`, `y`, `z` を持ちます。複数値の同一フィールド内は OR、異なるフィールド間は AND 条件です。
+応答形式は `{success,page,total,maxPage,data}` です。`data` の各要素は `id`, `actiontype`, `player`, `time`, `typeid`, `dimension`, `x`, `y`, `z` を持ちます。`actiontype` は `0` 設置、`1` 破壊、`2` 爆発破壊です。
 
-例: `/api/blockevents?actiontype=0&actiontype=1&player=Player1&limit=100`
+例: `/api/blockevents?page=1&only=BreakBlock&dimension=minecraft:overworld&x=123&z=456`
 
 ## デバッグ操作
 

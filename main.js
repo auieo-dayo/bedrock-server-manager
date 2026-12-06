@@ -348,7 +348,7 @@ wss.on('connection', (ws,__req,__user) => {
   ws.on('message', (message) => {
     try {
       const msg = JSON.parse(message)
-      if (msg.type == "cmd" && permissionsManager.can(user,"SEND_COMMAND")) {
+      if (msg.type == "cmd" && permissionsManager.can(user,"SEND_COMMAND").isAllowed) {
         bds.sendCommand(`${String(msg.data)}`)
       }
     } catch(e) {
@@ -379,7 +379,7 @@ function WSbroadcast(json) {
     const user = wsC[1]
     if (ws.readyState === WebSocket.OPEN) {
       const perm = wsTypeToPerm[json.type]
-      if (permissionsManager.can(user,perm)) ws.send(sendJSON);
+      if (permissionsManager.can(user,perm).isAllowed) ws.send(sendJSON);
     } else if (ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
       wsClients.delete(ws)
     }
@@ -405,6 +405,10 @@ const limit = rateLimit({
   legacyHeaders: false,
 });
 app.use('/',limit)
+
+// 静的ファイル
+app.use(express.static(path.join(root,"www")))
+
 
 // ログイン系
 // オーナーがいないときの設定用API
@@ -1013,7 +1017,7 @@ debugRouter.post('/server/forcerestart/confirm',permissionsManager.require("FORC
 })
 
 // CheckUpdate
-debugRouter.get('/server/checkupdate',permissionsManager.require("UPDATE_SERVER"),async(req,res,next)=>{
+debugRouter.get('/server/checkupdate',permissionsManager.require("VIEW_SERVER_INFO"),async(req,res,next)=>{
   try {
     const updateInfo = await BSMAPI.BDS.CheckUpdate()
     res.type("application/json").send(updateInfo)
@@ -1188,7 +1192,6 @@ app.get("/api/jobs/info/:jobid",permissionsManager.require("VIEW_JOBS"),(req,res
 })
 
 
-app.use(express.static(path.join(root,"www")))
 
 app.use((err, req, res,next) => {
   console.error(chalk.red('[WEB ERROR]'), err);
@@ -1944,6 +1947,8 @@ function scheduleNextMidnightFullBackup() {
       await backup.removeOld()
       // ブロックログの消去もついでにやっちゃう
       logm.BlockLogRemoveOld()
+      // さらについでにセッションのクリーンアップもやっちゃう
+      sessionManager.cleanup()
     } catch(e){
       console.error(chalk.red(`[DAYLY-FULL-BACKUP-ERROR]${e}`))
     } finally {

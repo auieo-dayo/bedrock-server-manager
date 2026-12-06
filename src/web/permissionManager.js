@@ -55,7 +55,7 @@ export const permissionsManager = {
         return {isAllowed:permissionsManager.hasFlag(user.permissions,flag.bit),flag}
     },
 
-    canAny:(user,flags)=> flags.some(f => permissionsManager.can(user, f)),
+    canAny:(user,flags)=> flags.some(f => permissionsManager.can(user, f).isAllowed),
 
     /**
      * 

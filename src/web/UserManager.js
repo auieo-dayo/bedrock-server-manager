@@ -76,7 +76,7 @@ export class UserManager {
         for (const __perm of __permissions) {
             const perm = this.PermissionManager.permissions.find((v)=>(v.name === __perm))
             if(!perm) continue;
-            permissions = permissionsManager.addFlag(permissions,perm.value)
+            permissions = this.PermissionManager.addFlag(permissions,perm.value)
         }
 
         const passHash = await this.hashPassword(password)

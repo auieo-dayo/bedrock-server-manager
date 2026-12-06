@@ -1,12 +1,15 @@
-/**@type {{name:string,bit:number,description:string}} */
-const permission = [
+/**@import { ERequestUserContent } from "../../main.js" */
+/**@import { Request, Response, NextFunction } from "express" */
+
+/**@type {{name:string,bit:number,description:string}[]} */
+export const permission = [
     // 閲覧系
     {name:"VIEW_SERVER_INFO",bit:0,description:"サーバーの状態の閲覧"},
     {name:"VIEW_LOGS",bit:1,description:"サーバーログの閲覧"},
     {name:"VIEW_CONSOLE",bit:2,description:"リアルタイムサーバーログの閲覧"},
     {name:"VIEW_PLAYERS",bit:3,description:"プレイヤー関連情報の閲覧"},
     {name:"VIEW_BANS",bit:4,description:"BAN済みリストの閲覧"},
-    {name:"VIEW_BACKUPS",bit:5,description:"バックアップリストの閲覧"},
+    {name:"VIEW_BACKUPS",bit:5,description:"バックアップ情報の閲覧"},
     {name:"VIEW_BLOCKEVENTS",bit:6,description:"ブロックイベントの閲覧"},
     {name:"VIEW_JOBS",bit:7,description:"ジョブリストとジョブの詳細を閲覧"},
     // 8-15は予備
@@ -26,7 +29,8 @@ const permission = [
 
     // サーバー操作系
     {name:"SEND_COMMAND",bit:32,description:"コマンドを実行"},
-    {name:"RESTART_SERVER",bit:33,description:"サーバー再起動を実行"},
+    // {name:"RESTART_SERVER",bit:33,description:"サーバー再起動を実行"},
+    // ↑実装予定
     {name:"FORCE_RESTART",bit:34,description:"サーバーを強制再起動"},
     {name:"UPDATE_SERVER",bit:35,description:"サーバーアップデートを実行"},
     {name:"DB_MAINTENANCE",bit:36,description:"DB関連の操作を実行"},
@@ -34,12 +38,44 @@ const permission = [
     // 38-39は予備
 ]
 
-class permissionsManager {
-    constructor() {
+export const permissionsManager = {
+    hasFlag: (flags,flag) => (BigInt(flags) & BigInt(flag)) !== 0n,
+    addFlag: (flags, flag) => Number(BigInt(flags) | BigInt(flag)),
+    removeFlag: (flags, flag) => Number(BigInt(flags) & ~BigInt(flag)),
+    
+    /**
+     * 
+     * @param {ERequestUserContent} user 
+     * @param {string} flagName 
+     */
+    can:(user,flagName)=> {
+        const flag = permission.find((v)=>v.name === flagName)
+        if (user.role === "owner") return {isAllowed:true,flag};
+        if (!flag) return {isAllowed:false,flag}
+        return {isAllowed:permissionsManager.hasFlag(user.permissions,flag.bit),flag}
+    },
 
+    canAny:(user,flags)=> flags.some(f => permissionsManager.can(user, f)),
+
+    /**
+     * 
+     * @param {string} flagName 
+     */
+    require(flagName) {
+        /**
+         * 
+         * @param {Request} req 
+         * @param {Response} res 
+         * @param {NextFunction} next 
+         */
+        const result = (req,res,next)=>{
+            /**@type {ERequestUserContent} */
+            const user = req.user
+            const result = permissionsManager.can(user,flagName)
+            if (result.isAllowed) {
+                next()
+            } else return res.status(403).send({message:"この操作を行う権限がありません。",required:result.flag.name})
+        }
+        return result
     }
-
 }
-
-
-export default {permissionsManager}

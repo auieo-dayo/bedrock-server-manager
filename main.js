@@ -9,6 +9,7 @@ import chalk from "chalk"
 import * as discord from "discord.js"
 import {v4} from "uuid"
 import os from "os"
+import crypto from "node:crypto";
 
 
 import wslimit from "./src/wslatelimit.js"
@@ -27,9 +28,17 @@ import jobmanager from "./src/jobManagaer.js";
 import fetchbds from "./src/fetchBDS.js";
 import serverUdpPorts from "./src/sup-parse.js"
 import BsmAPI from "./src/apis.js"
+import { UserManager } from "./src/web/UserManager.js";
+import { SessionManager } from "./src/web/SessionManager.js";
+import { permissionsManager } from "./src/web/permissionManager.js";
+
 
 /**@import {BackupContent} "./src/backup.js" */
+/**@import {UserContent} "./src/web/UserManager.js" */
 /**@import { JobContent, ParsedJobContent } "./src/jobManagaer.js" */
+
+/**@typedef {Omit<UserContent, 'passwordhash'> & { passwordhash: undefined,sessionhash:string,token:string }} ERequestUserContent */
+
 
 // project-root
 
@@ -63,19 +72,23 @@ const dbpath = path.join(root,"datas","app.db")
 await fs.ensureDir(path.dirname(dbpath))
 const logm = new Logger.Logger(dbpath,config)
 
+const userManager = new UserManager(logm)
+const sessionManager = new SessionManager(logm)
+
 // JobManager
 const JobManager = new jobmanager(logm)
-
 
 
 // BackupManager
 const backup_path = path.join(root,"backup",servername,worldname)
 const backup = new Backup(root,BDS_path,backup_path,worldname,JobManager,config,logm)
 
+
 const BSMVer = (await fs.readJSON("package.json")).version
 // StartupText
 console.log(chalk.bgBlue(`BSM By auieo-dayo\nVersion:${BSMVer}`))
 logm.Server(`BSM by auieo-dayo | Ver:${BSMVer}`,true)
+
 
 // OSチェック
 const runningOS = os.platform()
@@ -84,14 +97,23 @@ if (!["win32","linux"].includes(runningOS)) {
   process.exit(1)
 }
 
+
 // BackupV1からV2への互換移行作業
 if (await backup.existV1Backups()) {
   console.log(chalk.green("Backup(V1)が検出されたためV2に互換移行します。"))
 }
 await backup.v1BackupToV2()
 
-const fetchBDS = new fetchbds(root,BDS_path)
+// オーナーがいない場合
+const notAssignedOwner = {flag:false,code:null}
+if (userManager.isNotAssignedOwner()) {
+  notAssignedOwner.flag = true
+  notAssignedOwner.code = crypto.randomBytes(16).toString("base64url");
+  console.log(chalk.bgRedBright(`オーナーアカウントが存在しません。\nセットアップコード:${notAssignedOwner.code}`))
+}
 
+
+const fetchBDS = new fetchbds(root,BDS_path)
 // BDS Check
 if (!await fs.pathExists(BDS_file)) {
   console.log(chalk.green("BDSの存在を確認できませんでした。DLします。"))
@@ -176,6 +198,7 @@ import basicAuth from "express-basic-auth"
 const PORT = config.webUi.port;
 
 import rateLimit from "express-rate-limit";
+import cookieParser from "cookie-parser";
 
 app.set('trust proxy', config.webUi.trustProxy);
 
@@ -196,10 +219,10 @@ app.use((req, res, next) => {
 
 // JSON
 app.use(express.json());
+// cookie
+app.use(cookieParser())
 
 // BDS Send Basic
-
-// Passwordの生成
 const BDSsendPass = v4();
 
 
@@ -312,18 +335,20 @@ server.on("upgrade", (req, socket, head) => {
   }
 
   wss.handleUpgrade(req, socket, head, ws => {
-    wss.emit("connection", ws, req);
+    wss.emit("connection", ws, req, res.user);
   });
 });
 
+const wsClients = new Map()
+wss.on('connection', (ws,__req,__user) => {
+  /**@type {ERequestUserContent} */
+  const user = __user
+  wsClients.set(ws,user)
 
-
-wss.on('connection', (ws) => {
-
-ws.on('message', (message) => {
+  ws.on('message', (message) => {
     try {
       const msg = JSON.parse(message)
-      if (msg.type == "cmd") {
+      if (msg.type == "cmd" && permissionsManager.can(user,"SEND_COMMAND")) {
         bds.sendCommand(`${String(msg.data)}`)
       }
     } catch(e) {
@@ -331,13 +356,34 @@ ws.on('message', (message) => {
     }
   });
 });
-
+const wsTypeToPerm = {
+  blockLog: "VIEW_BLOCKEVENTS",
+  tickInfo: "VIEW_SERVER_INFO",
+  liveInfo: "VIEW_SERVER_INFO",
+  endJob: "VIEW_JOBS",
+  middleJob: "VIEW_JOBS",
+  death: "VIEW_CONSOLE",
+  chat: "VIEW_CONSOLE",
+  server: "VIEW_CONSOLE",
+  PlayerJoin: "VIEW_CONSOLE",
+  PlayerLeave: "VIEW_CONSOLE",
+  BDS: "VIEW_CONSOLE",
+  cmd: "VIEW_CONSOLE"
+}
 function WSbroadcast(json) {
-  wss.clients.forEach ((client) => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(JSON.stringify(json));
+  const sendJSON = JSON.stringify(json)
+  for (const wsC of wsClients.entries()) {
+    /**@type {WebSocket} */
+    const ws = wsC[0]
+    /**@type {ERequestUserContent} */
+    const user = wsC[1]
+    if (ws.readyState === WebSocket.OPEN) {
+      const perm = wsTypeToPerm[json.type]
+      if (permissionsManager.can(user,perm)) ws.send(sendJSON);
+    } else if (ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      wsClients.delete(ws)
     }
-  });
+  }
 }
 
 
@@ -346,10 +392,86 @@ function WSbroadcast(json) {
 /**
  * @type {BDS}
  */
-let bds = new BDS(BDS_path,BDS_file,logm,wss,false); 
+let bds = new BDS(BDS_path,BDS_file,logm,WSbroadcast,false); 
 backup.BDSManager = bds
 
 // またWebServer
+// ログイン系
+// オーナーがいないときの設定用API
+app.post("/api/startup", async (req, res, next) => {
+  if (!notAssignedOwner.flag) return res.sendStatus(403);
+
+  const code = String(req.body?.code ?? "");
+  const expected = Buffer.from(notAssignedOwner.code ?? "");
+  const given = Buffer.from(code);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    return res.sendStatus(401);
+  }
+
+  notAssignedOwner.flag = false; 
+
+  try {
+    const { username, password } = req.body;
+    await userManager.addUser("owner", username, password, []);
+    notAssignedOwner.code = null;
+    return res.sendStatus(201);
+  } catch (e) {
+    notAssignedOwner.flag = true;
+    if (e.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      res.status(409).send({ message: "指定されたユーザーネームは既に使用されています。" });
+    }
+    return next(e);
+  }
+});
+
+app.post("/api/login",async(req,res,next)=>{
+  try {
+    const { username , password } = req.body;
+    
+    const userInfo = userManager.fetchUserFromUsername(username)
+
+    if (!userInfo || !userManager.verifyPassword(password,userInfo.passwordhash)) {
+      return res.status(401).send({message:"ユーザー名またはパスワードが間違っている可能性があります。"})
+    }
+    const userAgent = req.headers["user-agent"]
+    const { token } = sessionManager.create(userInfo.id,userAgent?userAgent:"")
+
+    res.cookie("session",token,{
+      maxAge: sessionManager.expiresTime,
+      httpOnly: true,
+      sameSite: "lax",
+    })
+    userManager.logManager.db.prepare("UPDATE users SET lastloggedinat = ? WHERE id = ?;").run(Date.now(),userInfo.id)
+    res.sendStatus(204)
+  }catch(e) {
+    next(e)
+  }
+})
+
+// logoutは下の方
+
+// 認証ミドルウェア
+app.use("/",(req,res,next)=>{
+  try {
+    const PUBLIC_PATHS = ["/api/login", "/api/startup", "/api/bds/send"];
+    if (PUBLIC_PATHS.includes(req.path)) return next();
+    
+    /**@type {string} */
+    const token = req.cookies["session"];
+    const tokenInfo = sessionManager.verify(token)
+    if (!tokenInfo.isValid) return res.status(401).send({ message: "ログインが必要です" });
+
+    const userInfo = userManager.fetchUserFromUserID(tokenInfo.user_id)
+    if (!userInfo) return res.status(401).send({ message: "ログインが必要です" });
+    /**@type {ERequestUserContent} */
+    const result = {...userInfo,passwordhash:undefined,sessionhash:tokenInfo.sessionhash,token:tokenInfo.token}
+    req.user = result
+    next()
+  }catch(e) {
+    next(e)
+  }
+})
+
 // ここから普通にダッシュボードとかのAPI
 
 const BSMAPI = new BsmAPI(logm,onlinePlayer,JobManager,bds,bm,backup,BSMVer,config,fetchBDS,{syncEnv,setModuleConfig,addon_copy}) 
@@ -384,7 +506,8 @@ if (config.webUi.basicAuth.enable) {
 
 app.get('/api/getwstoken',(req,res,next)=>{
   try {
-    const token = wst.gettoken()
+    if (!permissionsManager.canAny(req.user,["VIEW_BLOCKEVENTS","VIEW_SERVER_INFO","VIEW_JOBS","VIEW_CONSOLE"])) return res.status(403).send({message:"この操作を行う権限がどれもありません。",required:["VIEW_BLOCKEVENTS","VIEW_SERVER_INFO","VIEW_JOBS","VIEW_CONSOLE"]});
+    const token = wst.gettoken(req.user)
     return res.type("json").send(JSON.stringify({token},null,2)) 
   }catch(err) {
     next(err)
@@ -400,7 +523,7 @@ const apisRouter = express.Router();
 // ?findtype=reason|id&findvalue=hogehoge
 // ?page=1
 /**@typedef {{id:number,time:number,type:number,player:string|null,message:string|null,metadata:string|null}} EventsContent */
-apisRouter.get('/logs',(req,res,next)=>{
+apisRouter.get('/logs',permissionsManager.require("VIEW_LOGS"),(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -461,7 +584,7 @@ apisRouter.get('/logs',(req,res,next)=>{
 })
 
 // オンラインリスト
-apisRouter.get('/onlinelist',(req,res,next)=>{
+apisRouter.get('/onlinelist',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const onlineList = BSMAPI.getOnlineList()
     res.type("application/json").send(onlineList)
@@ -471,7 +594,7 @@ apisRouter.get('/onlinelist',(req,res,next)=>{
 })
 
 // プレイヤー詳細情報取得
-apisRouter.get('/player/:playername/info',async(req,res,next)=>{
+apisRouter.get('/player/:playername/info',permissionsManager.require("VIEW_PLAYERS"),async(req,res,next)=>{
   try {
     const playername = req.params.playername
 
@@ -492,7 +615,7 @@ apisRouter.get('/player/:playername/info',async(req,res,next)=>{
 })
 
 // 死亡ログ
-apisRouter.get('/player/:playername/deaths',(req,res,next)=>{
+apisRouter.get('/player/:playername/deaths',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const playername = req.params.playername
 
@@ -515,7 +638,7 @@ apisRouter.get('/player/:playername/deaths',(req,res,next)=>{
 })
 
 // ログアウトログ
-apisRouter.get('/player/:playername/lastlogout',(req,res,next)=>{
+apisRouter.get('/player/:playername/lastlogout',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const playername = req.params.playername
 
@@ -535,7 +658,7 @@ apisRouter.get('/player/:playername/lastlogout',(req,res,next)=>{
 })
 
 // BAN系だけど流れ的にAPIの方
-apisRouter.get('/player/:playername/isbanned',(req,res,next)=>{
+apisRouter.get('/player/:playername/isbanned',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const playername = req.params.playername
     // プレイヤー名が空の場合に処理せず返す
@@ -557,7 +680,7 @@ apisRouter.get('/player/:playername/isbanned',(req,res,next)=>{
 const banRouter = express.Router()
 
 // BAN
-banRouter.post('/ban',(req,res,next)=>{
+banRouter.post('/ban',permissionsManager.require("BAN_PLAYER"),(req,res,next)=>{
   try {
     const {playername,reason,expiredtime,author} = req.body
 
@@ -573,7 +696,7 @@ banRouter.post('/ban',(req,res,next)=>{
 })
 
 // BanList
-banRouter.get('/list',(req,res,next)=>{
+banRouter.get('/list',permissionsManager.require("VIEW_BANS"),(req,res,next)=>{
   try {
     const list = BSMAPI.ban.list()
     res.type("application/json").send(list)
@@ -583,7 +706,7 @@ banRouter.get('/list',(req,res,next)=>{
 })
 
 // Pardon
-banRouter.post('/pardon',(req,res,next)=>{
+banRouter.post('/pardon',permissionsManager.require("PARDON_PLAYER"),(req,res,next)=>{
   try {
     const playername = req.body.playername
     const pardonResponse = BSMAPI.ban.pardon(playername)
@@ -601,7 +724,7 @@ apisRouter.use("/ban",banRouter)
 const backupRouter = express.Router()
 
 // Backup
-backupRouter.post('/backup',(req,res,next)=>{
+backupRouter.post('/backup',permissionsManager.require("CREATE_BACKUP"),(req,res,next)=>{
   try {
     let isFull = req.body.fullbackup
     if (typeof isFull !== "boolean") isFull = false;
@@ -613,7 +736,7 @@ backupRouter.post('/backup',(req,res,next)=>{
 })
 
 // Restore
-backupRouter.post('/restore',(req,res,next)=>{
+backupRouter.post('/restore',permissionsManager.require("RESTORE_BACKUP"),(req,res,next)=>{
   try {
     const target = req.body.target
     const {jobID} = BSMAPI.backup.restore(target)
@@ -626,7 +749,7 @@ backupRouter.post('/restore',(req,res,next)=>{
 })
 
 // Info
-backupRouter.get('/info/:backupid',(req,res,next)=>{
+backupRouter.get('/info/:backupid',permissionsManager.require("VIEW_BACKUPS"),(req,res,next)=>{
   try {
     const target = req.params.backupid
     const info = BSMAPI.backup.BackupManager.getBackupFromID(target)
@@ -644,7 +767,7 @@ backupRouter.get('/info/:backupid',(req,res,next)=>{
 
 
 // Export
-backupRouter.post('/export',(req,res,next)=>{
+backupRouter.post('/export',permissionsManager.require("EXPORT_BACKUP"),(req,res,next)=>{
   try {
     const target = req.body.target
     const exportRes = BSMAPI.backup.export(target)
@@ -663,7 +786,7 @@ backupRouter.post('/export',(req,res,next)=>{
 // ?sort=time|daleteat
 // ?findtype=reason|id&findvalue=hogehoge
 // ?page=1
-backupRouter.get('/list',async(req,res,next)=>{
+backupRouter.get('/list',permissionsManager.require("VIEW_BACKUPS"),async(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -755,7 +878,7 @@ apisRouter.use("/backup",backupRouter)
 // ?x=0&y=0&z=0
 // ?page=1
 /**@typedef {{id:number,action:number,player:string,time:number,typeid:string,dimension:string,x:number,y:number,z:number}} BlockEventContent */
-apisRouter.get('/blockevents',(req,res,next)=>{
+apisRouter.get('/blockevents',permissionsManager.require("VIEW_BLOCKEVENTS"),(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -842,7 +965,7 @@ apisRouter.get('/blockevents',(req,res,next)=>{
 const debugRouter = express.Router()
 
 // WalCheckPoint
-debugRouter.post("/walcheckpoint",(req,res,next)=>{
+debugRouter.post("/walcheckpoint",permissionsManager.require("DB_MAINTENANCE"),(req,res,next)=>{
   try {
     // "PASSIVE" | "RESTART" | "TRUNCATE" | undefined
     const checkpointRes = BSMAPI.db.WALCheckPoint(req.body?.mode)
@@ -856,7 +979,7 @@ debugRouter.post("/walcheckpoint",(req,res,next)=>{
 
 // ServerForceRestat
 const forceRestartToken = new Map()
-debugRouter.post('/server/forcerestart',(req,res,next)=>{
+debugRouter.post('/server/forcerestart',permissionsManager.require("FORCE_RESTART"),(req,res,next)=>{
   try {
     const token = v4()
     const expired = Date.now()+1000*60*5
@@ -867,7 +990,7 @@ debugRouter.post('/server/forcerestart',(req,res,next)=>{
   }
 })
 // ServerRestat Comfim
-debugRouter.post('/server/forcerestart/confirm',(req,res,next)=>{
+debugRouter.post('/server/forcerestart/confirm',permissionsManager.require("FORCE_RESTART"),(req,res,next)=>{
   try {
     const token = req.body.token
     if (!token) return res.status(400).send("Validation Error");
@@ -887,7 +1010,7 @@ debugRouter.post('/server/forcerestart/confirm',(req,res,next)=>{
 })
 
 // CheckUpdate
-debugRouter.get('/server/checkupdate',async(req,res,next)=>{
+debugRouter.get('/server/checkupdate',permissionsManager.require("UPDATE_SERVER"),async(req,res,next)=>{
   try {
     const updateInfo = await BSMAPI.BDS.CheckUpdate()
     res.type("application/json").send(updateInfo)
@@ -898,7 +1021,7 @@ debugRouter.get('/server/checkupdate',async(req,res,next)=>{
 
 // BDS Update
 const BDSUpdateToken = new Map()
-debugRouter.post('/server/update',(req,res,next)=>{
+debugRouter.post('/server/update',permissionsManager.require("UPDATE_SERVER"),(req,res,next)=>{
   try {
     const token = v4()
     const expired = Date.now()+1000*60*5
@@ -910,7 +1033,7 @@ debugRouter.post('/server/update',(req,res,next)=>{
 })
 
 // BDS Update confirm
-debugRouter.post('/server/update/confirm',async(req,res,next)=>{
+debugRouter.post('/server/update/confirm',permissionsManager.require("UPDATE_SERVER"),async(req,res,next)=>{
   try {
     const token = req.body.token
     if (!token) return res.status(400).send("Validation Error");
@@ -930,7 +1053,7 @@ debugRouter.post('/server/update/confirm',async(req,res,next)=>{
 })
 
 // DebugInfo
-debugRouter.get('/info',async(req,res,next)=>{
+debugRouter.get('/info',permissionsManager.require("VIEW_SERVER_INFO"),async(req,res,next)=>{
   try {
     const info = await BSMAPI.getInfo()
     const DBsize = await BSMAPI.db.getSize()
@@ -948,11 +1071,30 @@ debugRouter.get('/info',async(req,res,next)=>{
 
 apisRouter.use("/debug",debugRouter)
 
+app.post("/api/logout",(req,res,next)=>{
+  try {
+    /**@type {ERequestUserContent} */
+    const user = req.user
+    sessionManager.destroy(user.token)
+    res.clearCookie("session");
+    return res.sendStatus(204)
+  }catch(e){
+    next(e)
+  }
+})
+
+// ユーザー操作の
+const userRouter = express.Router()
+
+
+
+apisRouter.use("/user",userRouter)
+
 app.use("/api",apisRouter)
 
 
 
-app.get("/temp/ExportBackup/:file",async(req,res,next)=>{
+app.get("/temp/ExportBackup/:file",permissionsManager.require("EXPORT_BACKUP"),async(req,res,next)=>{
   try {
     if (!req.params.file) return res.sendStatus(400);
     const jobs = [...JobManager.jobs.values()]
@@ -965,7 +1107,7 @@ app.get("/temp/ExportBackup/:file",async(req,res,next)=>{
 
   }catch(e){next(e)}
 })
-app.get("/api/jobs/list",(req,res,next)=>{
+app.get("/api/jobs/list",permissionsManager.require("VIEW_JOBS"),(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -1034,7 +1176,7 @@ app.get("/api/jobs/list",(req,res,next)=>{
 })
 
 
-app.get("/api/jobs/info/:jobid",(req,res,next)=>{
+app.get("/api/jobs/info/:jobid",permissionsManager.require("VIEW_JOBS"),(req,res,next)=>{
   try {
     const jobid = req.params.jobid
     const job = JobManager.getJob(jobid)

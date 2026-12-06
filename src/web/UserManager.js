@@ -1,0 +1,98 @@
+import crypto from "node:crypto";
+import { promisify } from "node:util";
+const scrypt = promisify(crypto.scrypt);
+
+import { permissionsManager, permission } from "./permissionManager.js"
+import { v4 } from "uuid";
+
+/**@import {Logger} "../logger.js" */
+/**@typedef {{id:string,username:string,passwordhash:string,permissions:number,role:"owner"|"viewer",createat:number,lastloggedinat:number|null}} UserContent */
+
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+const KEYLEN = 64;
+
+export class UserManager {
+    /**
+     * 
+     * @param {Logger} logManager 
+     */
+    constructor (logManager){
+        this.logManager = logManager
+    }
+
+    /**
+     * @param {string} password パスワード
+     */
+    async hashPassword(password) {
+        const salt = crypto.randomBytes(16);
+        const derived = await scrypt(password, salt, KEYLEN, SCRYPT_PARAMS);
+        return ["scrypt", SCRYPT_PARAMS.N, SCRYPT_PARAMS.r, SCRYPT_PARAMS.p,
+            salt.toString("base64"), derived.toString("base64")].join(":");
+    }
+    /**
+     * 
+     * @param {string} password パスワード
+     * @param {string} stored DBに保存されてる文字列 
+     * @returns 
+     */
+    async verifyPassword(password, stored) {
+        try {
+            const [scheme, n, r, p, saltB64, hashB64] = String(stored).split(":");
+            if (scheme !== "scrypt") return false;
+            const expected = Buffer.from(hashB64, "base64");
+            const actual = await scrypt(password, Buffer.from(saltB64, "base64"), expected.length,
+                                        { N: Number(n), r: Number(r), p: Number(p) });
+            return crypto.timingSafeEqual(actual, expected);
+        } catch {
+            return false;
+        }
+    }
+
+    isNotAssignedOwner() {
+        const {count} = this.logManager.db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'owner';").get()
+        return (count === 0)
+    }
+
+
+
+    /**
+     * 
+     * @param {"owner"|"viewer"} role 
+     * @param {string} username 
+     * @param {string} password 
+     * @param {string[]} __permissions
+     */
+    async addUser(role,username,password,__permissions) {
+        if (typeof username !== "string" || typeof password !== "string" || !["owner","viewer"].includes(role)) throw new Error("addUser Validation Error");
+        if (Array.isArray(__permissions)) {
+            if (__permissions.some((v)=>typeof v !== "string")) {
+                throw new Error("addUser Validation Error")
+            }
+        } else throw new Error("addUser Validation Error");
+
+        let permissions = 0;
+        for (const __perm of __permissions) {
+            const perm = permission.find((v)=>(v.name === __perm))
+            if(!perm) continue;
+            permissions = permissionsManager.addFlag(permissions,perm.bit)
+        }
+
+        const passHash = await this.hashPassword(password)
+        const userid = v4()
+        const SQL = `INSERT INTO users (id,username,passwordhash,role,createat,permissions) VALUES (?,?,?,?,?,?);` 
+        this.logManager.db.prepare(SQL).run(userid,username,passHash,role,Date.now(),permissions)
+    }
+
+    fetchUserFromUsername(username) {
+        if (typeof username !== "string") throw new Error("fetchUserFromUsername Validation Error");
+        /**@type {UserContent | undefined} */
+        const result = this.logManager.db.prepare("SELECT * FROM users WHERE username = ?").get(username)
+        return result
+    }
+    fetchUserFromUserID(userId) {
+        if (typeof userId !== "string") throw new Error("fetchUserFromUserID Validation Error");
+        /**@type {UserContent | undefined} */
+        const result = this.logManager.db.prepare("SELECT * FROM users WHERE id = ?").get(userId)
+        return result
+    }
+}

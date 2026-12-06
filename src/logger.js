@@ -119,7 +119,7 @@ export class Logger {
             createat INTEGER NOT NULL,
             lastupdateat INTEGER NOT NULL
         );`)
-        this.db.exec(`CREATE INDEX IF NOT EXISTS idx_jobs_type_time ON backups(type,time DESC);`);
+        this.db.exec(`CREATE INDEX IF NOT EXISTS idx_jobs_type_createat ON jobs(type,createat);`);
 
         // User
         // roleはownerかviewerのみ

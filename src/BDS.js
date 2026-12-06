@@ -2,16 +2,15 @@ import chalk from "chalk";
 import { spawn } from "child_process";
 import readline from "readline";
 import config from "../config/config.js";
-import WebSocket from "ws";
 class BDS {
     /**
      * 
      * @param {Logger} logger 
      */
-    constructor(BDS_path,BDS_file,logger,wss,start=true) {
+    constructor(BDS_path,BDS_file,logger,WSbroadcast,start=true) {
 
         this.logger = logger
-        this.wss = wss
+        this.WSbroadcast = WSbroadcast
         this._events = {
             spawn: [],
             leave: [],
@@ -170,13 +169,6 @@ class BDS {
         
     }
     
-    WSbroadcast(json) {
-        this.wss.clients.forEach ((client) => {
-            if (client.readyState === WebSocket.OPEN) {
-            client.send(JSON.stringify(json));
-            }
-        });
-    }
     
     isProcessAlive() {
         const p = this.bds

@@ -55,14 +55,14 @@ export class SessionManager {
 
     destroyAll(userId) {
         /**@type {{count:number}} */
-        const {count} = this.logManager.db.prepare("SELECT COUNT(*) AS count FROM sessions WHERE user_id = ?;").run(userId)
+        const {count} = this.logManager.db.prepare("SELECT COUNT(*) AS count FROM sessions WHERE user_id = ?;").get(userId)
         this.logManager.db.prepare("DELETE FROM sessions WHERE user_id = ?;").run(userId)
         return {destroyedTokens:count}
     }
 
     cleanup() {
         /**@type {{count:number}} */
-        const {count} = this.logManager.db.prepare("DELETE FROM sessions WHERE expiresat <= ?;").run(Date.now())
+        const {count} = this.logManager.db.prepare("SELECT COUNT(*) AS count FROM sessions WHERE expiresat <= ?;").get(Date.now())
         this.logManager.db.prepare("DELETE FROM sessions WHERE expiresat <= ?;").run(Date.now())
         return {cleaned: count}
     }

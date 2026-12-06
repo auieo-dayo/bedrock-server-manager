@@ -396,6 +396,16 @@ let bds = new BDS(BDS_path,BDS_file,logm,WSbroadcast,false);
 backup.BDSManager = bds
 
 // またWebServer
+
+// lateLimit
+const limit = rateLimit({
+  windowMs: 60 * 1000, // 1分
+  max: 200, // 最大200リクエスト
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/',limit)
+
 // ログイン系
 // オーナーがいないときの設定用API
 app.post("/api/startup", async (req, res, next) => {
@@ -430,7 +440,7 @@ app.post("/api/login",async(req,res,next)=>{
     
     const userInfo = userManager.fetchUserFromUsername(username)
 
-    if (!userInfo || !userManager.verifyPassword(password,userInfo.passwordhash)) {
+    if (!userInfo || !await userManager.verifyPassword(password,userInfo.passwordhash)) {
       return res.status(401).send({message:"ユーザー名またはパスワードが間違っている可能性があります。"})
     }
     const userAgent = req.headers["user-agent"]
@@ -486,14 +496,7 @@ async function sendCPUUsage() {
 
 await sendCPUUsage()
 
-// lateLimit
-const limit = rateLimit({
-  windowMs: 60 * 1000, // 1分
-  max: 200, // 最大200リクエスト
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-app.use('/',limit)
+
 
 //  Basic
 if (config.webUi.basicAuth.enable) {

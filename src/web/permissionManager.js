@@ -1,0 +1,45 @@
+/**@type {{name:string,bit:number,description:string}} */
+const permission = [
+    // 閲覧系
+    {name:"VIEW_SERVER_INFO",bit:0,description:"サーバーの状態の閲覧"},
+    {name:"VIEW_LOGS",bit:1,description:"サーバーログの閲覧"},
+    {name:"VIEW_CONSOLE",bit:2,description:"リアルタイムサーバーログの閲覧"},
+    {name:"VIEW_PLAYERS",bit:3,description:"プレイヤー関連情報の閲覧"},
+    {name:"VIEW_BANS",bit:4,description:"BAN済みリストの閲覧"},
+    {name:"VIEW_BACKUPS",bit:5,description:"バックアップリストの閲覧"},
+    {name:"VIEW_BLOCKEVENTS",bit:6,description:"ブロックイベントの閲覧"},
+    {name:"VIEW_JOBS",bit:7,description:"ジョブリストとジョブの詳細を閲覧"},
+    // 8-15は予備
+    
+    // バックアップの操作系
+    {name:"CREATE_BACKUP",bit:16,description:"バックアップの実行"},
+    {name:"EXPORT_BACKUP",bit:17,description:"バックアップのエクスポート実行と取得"},
+    {name:"RESTORE_BACKUP",bit:18,description:"バックアップからの復元を実行"},
+    // 19 - DELETE_BACKUP用
+    // 20 - LOCK_BACKUP用
+    // 21-23は予備
+
+    // プレイヤーの管理系
+    {name:"BAN_PLAYER",bit:24,description:"プレイヤーをBAN"},
+    {name:"PARDON_PLAYER",bit:25,description:"プレイヤーBANを解除"},
+    // 26-31は予備
+
+    // サーバー操作系
+    {name:"SEND_COMMAND",bit:32,description:"コマンドを実行"},
+    {name:"RESTART_SERVER",bit:33,description:"サーバー再起動を実行"},
+    {name:"FORCE_RESTART",bit:34,description:"サーバーを強制再起動"},
+    {name:"UPDATE_SERVER",bit:35,description:"サーバーアップデートを実行"},
+    {name:"DB_MAINTENANCE",bit:36,description:"DB関連の操作を実行"},
+    // 37 - 設定をWebから変更できるようにしたとき用
+    // 38-39は予備
+]
+
+class permissionsManager {
+    constructor() {
+
+    }
+
+}
+
+
+export default {permissionsManager}

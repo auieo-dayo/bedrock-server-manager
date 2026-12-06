@@ -119,8 +119,30 @@ export class Logger {
             createat INTEGER NOT NULL,
             lastupdateat INTEGER NOT NULL
         );`)
+        this.db.exec(`CREATE INDEX IF NOT EXISTS idx_jobs_type_time ON backups(type,time DESC);`);
 
-    
+        // User
+        // roleはownerかviewerのみ
+        this.db.exec(`CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY NOT NULL,
+            username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            passwordhash TEXT NOT NULL,
+            permissions INTEGER NOT NULL DEFAULT 0,
+            role TEXT NOT NULL DEFAULT 'viewer',
+            createat INTEGER NOT NULL,
+            lastloggedinat INTEGER DEFAULT NULL
+        )`)
+
+        // Session
+        this.db.exec(`CREATE TABLE IF NOT EXISTS sessions (
+            sessionhash TEXT PRIMARY KEY NOT NULL,
+            user_id TEXT NOT NULL,
+            createat INTEGER NOT NULL,
+            expiresat INTEGER NOT NULL,
+            useragent TEXT DEFAULT NULL
+        )`)
+        // ユーザーIDのセッション
+        this.db.exec(`CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);`)
     }
     /**
      * 

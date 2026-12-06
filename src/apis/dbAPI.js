@@ -22,10 +22,10 @@ class dbAPI {
     }
 
     getRecordCount() {
-        /**@type {{events:number,blockevents:number,backups:number}} */
+        /**@type {{events:number,blockevents:number,backups:number,jobs:number}} */
         const result = {}
         // this.LogManager.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';").all()
-        const tables = ["events","blockevents","backups"]
+        const tables = ["events","blockevents","backups","jobs"]
         for (const table of tables) {
             const count = this.LogManager.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()
             result[table] = count.count

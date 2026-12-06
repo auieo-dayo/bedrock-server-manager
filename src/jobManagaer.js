@@ -37,6 +37,7 @@ class jobManager {
         if (!job) return undefined;
         const state = isfailed ? LoggerType.jobs.state.Failed : LoggerType.jobs.state.Running;
         this.logger.db.prepare("UPDATE jobs SET state = ?, message = ?, lastupdateat = ? WHERE id = ?;").run(state,message,Date.now(),jobid)
+        this.logger.lastUpdate.jobs = Date.now()
         this.emit("middleJob",jobid,isfailed,{},message)
         return job
     }
@@ -52,6 +53,7 @@ class jobManager {
         const message = typeof __message === "string" ? __message : job.message
         const state = isfailed ? LoggerType.jobs.state.Failed : LoggerType.jobs.state.Ended;
         this.logger.db.prepare("UPDATE jobs SET state = ?, message = ?, lastupdateat = ?, result = ? WHERE id = ?;").run(state,message,Date.now(),JSON.stringify(result),jobid)
+        this.logger.lastUpdate.jobs = Date.now()
         this.emit("endJob",jobid,isfailed,result,message)
         return job
     }

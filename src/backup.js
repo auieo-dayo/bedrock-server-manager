@@ -548,6 +548,7 @@ class Backup {
             const date = new Date(backup.time)
             // フラグの更新
             this.logger.db.prepare("UPDATE backups SET isdeleted = ?, deletedat = ? WHERE id = ?;").run(1,Date.now(),backup.id)
+            this.logger.lastUpdate.backups = Date.now()
             // 消去
             await fs.remove(backupPath)
             console.log(chalk.blue(`DeleteBackup: ${backup.id}(${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())})`))

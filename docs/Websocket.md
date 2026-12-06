@@ -50,6 +50,7 @@ HTTPSで公開している場合は `wss://` を使用します。トークン�
 ```
 
 `result` はジョブ種別ごとの結果です。失敗時は `isfailed` が `true` になります。
+`jobid` を使って [`GET /api/jobs/info/:jobid`](API.md) で詳細を取得でき、一覧は [`GET /api/jobs/list`](API.md) で参照できます。
 
 CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに配信されます。TPS・MSPTは `type: "tickInfo"` としてBDSアドオンから約1秒ごと（20 tickごと）に配信されます。TPSとMSPTの値は文字列です。
 

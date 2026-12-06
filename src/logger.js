@@ -42,7 +42,7 @@ export class Logger {
         this.config = config
         this.db = new Database(this.dbpath)
 
-        this.lastUpdate = {events:null,blockevents:null,backups:null}
+        this.lastUpdate = {events:null,blockevents:null,backups:null,jobs:null}
 
         // WALモードに
         this.db.exec(`PRAGMA journal_mode = WAL;`)
@@ -130,6 +130,7 @@ export class Logger {
     Jobs(id,type) {
         if (!id) throw new Error("Jobs Logger ValidationError"); 
         this.db.prepare("INSERT INTO jobs (id,type,state,result,message,createat,lastupdateat) VALUES (?,?,?,?,?,?,?)").run(id,type,Types.jobs.state.Running,JSON.stringify({}),"Started Job.",Date.now(),Date.now())
+        this.lastUpdate.jobs = Date.now()
     }
 
     /**

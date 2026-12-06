@@ -28,7 +28,8 @@ Web API は `config/config.js` の `webUi.port`（既定値 `3000`）で公開�
 | `POST` | `/api/debug/server/update` | BDS更新確認トークン発行 |
 | `POST` | `/api/debug/server/update/confirm` | BDS更新開始 |
 | `GET` | `/api/debug/info` | BSM・DBデバッグ情報 |
-| `GET` | `/api/jobs/:jobid` | 非同期ジョブ状態 |
+| `GET` | `/api/jobs/list` | 保存済みジョブ一覧 |
+| `GET` | `/api/jobs/info/:jobid` | ジョブ詳細 |
 | `GET` | `/api/getwstoken` | WebSocket接続トークン発行 |
 | `POST` | `/api/bds/send` | BDSアドオンからの内部イベント受信（ループバック限定） |
 | `GET` | `/temp/ExportBackup/:file` | エクスポート済みZIP取得 |
@@ -193,13 +194,53 @@ BAN一覧を返します。
 
 ### `GET /api/debug/info`
 
-サーバー情報（`BDSVer`, `BSMVer`, `cpu`, `memory`, `uptime`, `tickInfo`）に、`database`（DBサイズ、最終更新時刻、テーブル別件数）と `latestBackup` を加えたオブジェクトを返します。
+サーバー、リソース、DB、直近バックアップの情報を返します。レスポンスの構成は次の通りです。
+
+| フィールド | 内容 |
+| --- | --- |
+| `BDSVer`, `BSMVer` | BDSとBSMのバージョン |
+| `cpu` | CPU使用率（`percent`）とCPUモデル（`cpumodel`） |
+| `memory` | 空き・総メモリ（GB）と使用率（`free`, `total`, `percent`） |
+| `uptime` | BSMプロセスの稼働秒数 |
+| `tickInfo` | `tps` と `mspt` |
+| `database.size` | DB本体とWALのサイズ（バイト） |
+| `database.lastUpdate` | `events`, `blockevents`, `backups`, `jobs` の最終更新時刻。時刻はUNIXミリ秒で、BSM起動後まだ更新がない項目は `null` |
+| `database.recodeCount` | `events`, `blockevents`, `backups`, `jobs` の各レコード件数 |
+| `latestBackup` | このBSM起動中に開始した直近バックアップの開始時刻（UNIXミリ秒）とフルバックアップかどうか |
 
 ## ジョブ状態とエクスポート
 
-### `GET /api/jobs/:jobid`
 
-非同期ジョブの現在値を返します。オブジェクトの主なフィールドは `jobType`, `id`, `ended`, `isfailed`, `result`, `updateAt` です。進行中は `message` が設定される場合があります。存在しないIDは `undefined` 相当の応答になります。
+### `GET /api/jobs/list`
+
+1ページ300件のジョブ一覧を返します。既定では作成日時の降順です。応答は `{success,page,total,maxPage,data}` 形式です。
+
+| クエリ | 説明 |
+| --- | --- |
+| `page` | ページ番号（1始まり、300件/ページ、既定値1） |
+| `only` | 状態: `Running`, `Ended`, `Failed`, `Interrupted` |
+| `ignone` | 除外する状態を1つ指定（パラメータ名はこの綴り） |
+| `order` | `ASC` または `DESC`（既定値）。 |
+| `sort` | `createat` または `lastupdateat`（既定値 `createat`）。 |
+| `findtype`, `findvalue` | `findtype` は `id` または `type`。`findvalue` を部分一致検索します。 |
+
+状態は数値で、`0` = Running、`1` = Ended、`2` = Failed、`3` = Interrupted です。主なジョブ種別（`type`）は `Backup`, `Restore`, `ExportBackup`, `GetPlayerInfo`, `Update` です。
+
+### `GET /api/jobs/info/:jobid`
+
+指定したIDのジョブレコードを返します。フィールドは `id`, `type`, `state`, `result`, `message`, `createat`, `lastupdateat` です。
+
+```json
+{
+  "id": "019b4d20-7a00-7000-8000-000000000001",
+  "type": "Backup",
+  "state": 1,
+  "result": {"fullBackup": false, "reason": "FromWebAPI"},
+  "message": "PreparationsComplete",
+  "createat": 1796550000000,
+  "lastupdateat": 1796550005000
+}
+```
 
 ### `GET /temp/ExportBackup/:file`
 

@@ -82,7 +82,7 @@ Discord Botを有効にしてBotトークンとギルドIDを設定すると、�
 | `/backup restore target:<バックアップ>` | バックアップから復元（自動補完対応） |
 | `/backup export target:<バックアップ>` | バックアップをZIPにエクスポート（自動補完対応） |
 | `/backup list` | 本日のバックアップ一覧 |
-| `/debug info` | BSM/BDS、CPU/メモリ、DB、最終バックアップなどの情報 |
+| `/debug info` | BSM/BDSのバージョンと稼働状態、CPU/メモリ、TPS/MSPT、DBサイズとレコード件数・最終更新時刻、直近のバックアップ |
 | `/debug walcheckpoint mode:<モード>` | SQLite WALチェックポイント（`PASSIVE`, `RESTART`, `TRUNCATE`） |
 | `/debug update action:<操作>` | BDS更新確認、または確認ボタンを表示して更新開始 |
 | `/debug forcerestart` | 確認ボタンを表示してBDSを強制再起動 |

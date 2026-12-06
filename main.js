@@ -1710,24 +1710,27 @@ client.on(discord.Events.InteractionCreate,async (interaction)=>{
       const blockeventsTime = result.database.lastUpdate.blockevents !== null ? ` <t:${(result.database.lastUpdate.blockevents/1000).toFixed(0)}:R>)` : `)`
       const eventsTime = result.database.lastUpdate.events !== null ? ` <t:${(result.database.lastUpdate.events/1000).toFixed(0)}:R>)` : `)`
       const backupsTime = result.database.lastUpdate.backups !== null ? ` <t:${(result.database.lastUpdate.backups/1000).toFixed(0)}:R>)` : `)`
+      const jobsTime = result.database.lastUpdate.jobs !== null ? ` <t:${(result.database.lastUpdate.jobs/1000).toFixed(0)}:R>)` : `)`
       
-      embed.addFields({name:"BSMVersion",value:`v${result.BSMVer}`,inline:true},{name:"BDSVersion",value:`v${result.BDSVer}`,inline:true},{name:"Updatable(BDS)",value:`${result.updateInfo.updatable?`True(${result.updateInfo.latestVersion})`:"False"}`,inline:true})
+      embed.addFields({name:"BSMVersion",value:`v${result.BSMVer}`,inline:true})
+      embed.addFields({name:"BDSVersion",value:`v${result.BDSVer}`,inline:true})
+      embed.addFields({name:"Updatable(BDS)",value:`${result.updateInfo.updatable?`True(${result.updateInfo.latestVersion})`:"False"}`,inline:true})
+
       embed.addFields({name:"最終バックアップ",value:`<t:${(result.latestBackup.time/1000).toFixed(0)}:S> (${result.latestBackup.isfull ? "フル": "差分"})`,inline:true})
-      embed.addFields({name:"CPUPercent",value:`${result.cpu.percent}%`,inline:true},{name:"MEMPercent",value:`${result.memory.percent}%(${(result.memory.total-result.memory.free).toFixed(1)}GB/${result.memory.total.toFixed(1)}GB)`,inline:true})
+      embed.addFields({name:"CPUPercent",value:`${result.cpu.percent}%`,inline:true})
+      embed.addFields({name:"MEMPercent",value:`${result.memory.percent}%(${(result.memory.total-result.memory.free).toFixed(1)}GB/${result.memory.total.toFixed(1)}GB)`,inline:true})
       
       embed.addFields({name:"BlockEventsDB",value:`${result.database.recodeCount.blockevents}件 (${blockeventsTime}`,inline:true})
       embed.addFields({name:"EventsDB",value:`${result.database.recodeCount.events}件 (${eventsTime}`,inline:true})
       embed.addFields({name:"BackupsDB",value:`${result.database.recodeCount.backups}件 (${backupsTime}`,inline:true})
 
+      embed.addFields({name:"JobsDB",value:`${result.database.recodeCount.jobs}件 (${jobsTime}`,inline:true})
       embed.addFields({name:"DBサイズ",value:`${result.database.size.db.toFixed(0)}MB (WAL:${result.database.size.wal.toFixed(0)}MB)`,inline:true})
+      embed.addFields({name:"TPS/MSPT",value:`**${result.tickInfo.tps}**/**${result.tickInfo.mspt}ms**`,inline:true})
+
       embed.addFields({name:"起動時間(System)",value:`<t:${((Date.now()/1000) - os.uptime()).toFixed(0)}:S>`,inline:true})
       embed.addFields({name:"起動時間(BSM)",value:`<t:${((Date.now()/1000) - result.uptime).toFixed(0)}:S>`,inline:true})
-
       embed.addFields({name:"IsAliveBDS",value:`${bds.started ? ":green_circle:":":red_circle:"}`,inline:true})
-      embed.addFields({name:"TPS",value:`**${result.tickInfo.tps}**`,inline:true})
-      embed.addFields({name:"MSPT",value:`**${result.tickInfo.mspt}ms**`,inline:true})
-      
-
 
       interaction.editReply({embeds:[embed]})
     }

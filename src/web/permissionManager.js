@@ -38,24 +38,27 @@ export const permission = [
     // 38-39は予備
 ]
 
-export const permissionsManager = {
-    hasFlag: (flags,flag) => (BigInt(flags) & BigInt(flag)) !== 0n,
-    addFlag: (flags, flag) => Number(BigInt(flags) | BigInt(flag)),
-    removeFlag: (flags, flag) => Number(BigInt(flags) & ~BigInt(flag)),
-    
+export class PermissionManager {
+    constructor() {
+        this.permissions = permission.map(p => ({ ...p, value: 2 ** p.bit }));
+    }
+
+    hasFlag(flags,flag) {return (BigInt(flags) & BigInt(flag)) !== 0n}
+    addFlag(flags, flag) {return Number(BigInt(flags) | BigInt(flag))}
+    removeFlag(flags, flag) {return Number(BigInt(flags) & ~BigInt(flag))}
+
     /**
      * 
      * @param {ERequestUserContent} user 
      * @param {string} flagName 
      */
-    can:(user,flagName)=> {
-        const flag = permission.find((v)=>v.name === flagName)
+    can(user,flagName){
+        const flag = this.permissions.find((v)=>v.name === flagName)
         if (user.role === "owner") return {isAllowed:true,flag};
         if (!flag) return {isAllowed:false,flag}
         return {isAllowed:permissionsManager.hasFlag(user.permissions,flag.bit),flag}
-    },
-
-    canAny:(user,flags)=> flags.some(f => permissionsManager.can(user, f).isAllowed),
+    }
+    canAny(user,flags) {return flags.some(f => permissionsManager.can(user, f).isAllowed)}
 
     /**
      * 

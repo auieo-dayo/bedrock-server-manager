@@ -30,7 +30,7 @@ import serverUdpPorts from "./src/sup-parse.js"
 import BsmAPI from "./src/apis.js"
 import { UserManager } from "./src/web/UserManager.js";
 import { SessionManager } from "./src/web/SessionManager.js";
-import { permissionsManager } from "./src/web/permissionManager.js";
+import { PermissionsManager } from "./src/web/permissionManager.js";
 
 
 /**@import {BackupContent} "./src/backup.js" */
@@ -74,6 +74,10 @@ const logm = new Logger.Logger(dbpath,config)
 
 const userManager = new UserManager(logm)
 const sessionManager = new SessionManager(logm)
+const permissionsManager = new PermissionsManager()
+// DUMMY
+const DUMMY_HASH = await hashPassword(crypto.randomBytes(16).toString("hex"));
+
 
 // JobManager
 const JobManager = new jobmanager(logm)
@@ -444,7 +448,8 @@ app.post("/api/login",async(req,res,next)=>{
     
     const userInfo = userManager.fetchUserFromUsername(username)
 
-    if (!userInfo || !await userManager.verifyPassword(password,userInfo.passwordhash)) {
+    const ok = await userManager.verifyPassword(password,userInfo?.passwordhash??DUMMY_HASH)
+    if (!userInfo || !ok) {
       return res.status(401).send({message:"ユーザー名またはパスワードが間違っている可能性があります。"})
     }
     const userAgent = req.headers["user-agent"]

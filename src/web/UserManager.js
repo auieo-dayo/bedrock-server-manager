@@ -2,10 +2,10 @@ import crypto from "node:crypto";
 import { promisify } from "node:util";
 const scrypt = promisify(crypto.scrypt);
 
-import { permissionsManager, permission } from "./permissionManager.js"
 import { v4 } from "uuid";
 
 /**@import {Logger} "../logger.js" */
+/**@import {PermissionManager} "./permissionManager.js" */
 /**@typedef {{id:string,username:string,passwordhash:string,permissions:number,role:"owner"|"viewer",createat:number,lastloggedinat:number|null}} UserContent */
 
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
@@ -15,9 +15,11 @@ export class UserManager {
     /**
      * 
      * @param {Logger} logManager 
+     * @param {PermissionManager} PermissionManager 
      */
-    constructor (logManager){
+    constructor (logManager,PermissionManager){
         this.logManager = logManager
+        this.PermissionManager = PermissionManager
     }
 
     /**
@@ -72,9 +74,9 @@ export class UserManager {
 
         let permissions = 0;
         for (const __perm of __permissions) {
-            const perm = permission.find((v)=>(v.name === __perm))
+            const perm = this.PermissionManager.permissions.find((v)=>(v.name === __perm))
             if(!perm) continue;
-            permissions = permissionsManager.addFlag(permissions,perm.bit)
+            permissions = permissionsManager.addFlag(permissions,perm.value)
         }
 
         const passHash = await this.hashPassword(password)

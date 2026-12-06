@@ -56,9 +56,9 @@ export class PermissionManager {
         const flag = this.permissions.find((v)=>v.name === flagName)
         if (user.role === "owner") return {isAllowed:true,flag};
         if (!flag) return {isAllowed:false,flag}
-        return {isAllowed:permissionsManager.hasFlag(user.permissions,flag.bit),flag}
+        return {isAllowed:this.hasFlag(user.permissions,flag.value),flag}
     }
-    canAny(user,flags) {return flags.some(f => permissionsManager.can(user, f).isAllowed)}
+    canAny(user,flags) {return flags.some(f => this.can(user, f).isAllowed)}
 
     /**
      * 
@@ -74,7 +74,7 @@ export class PermissionManager {
         const result = (req,res,next)=>{
             /**@type {ERequestUserContent} */
             const user = req.user
-            const result = permissionsManager.can(user,flagName)
+            const result = this.can(user,flagName)
             if (result.isAllowed) {
                 next()
             } else return res.status(403).send({message:"この操作を行う権限がありません。",required:result.flag.name})

@@ -30,7 +30,7 @@ import serverUdpPorts from "./src/sup-parse.js"
 import BsmAPI from "./src/apis.js"
 import { UserManager } from "./src/web/UserManager.js";
 import { SessionManager } from "./src/web/SessionManager.js";
-import { PermissionsManager } from "./src/web/permissionManager.js";
+import { PermissionManager } from "./src/web/permissionManager.js";
 
 
 /**@import {BackupContent} "./src/backup.js" */
@@ -72,9 +72,10 @@ const dbpath = path.join(root,"datas","app.db")
 await fs.ensureDir(path.dirname(dbpath))
 const logm = new Logger.Logger(dbpath,config)
 
-const userManager = new UserManager(logm)
+const permissionManager = new PermissionManager()
 const sessionManager = new SessionManager(logm)
-const permissionsManager = new PermissionsManager()
+const userManager = new UserManager(logm,permissionManager)
+
 // DUMMY
 const DUMMY_HASH = await hashPassword(crypto.randomBytes(16).toString("hex"));
 
@@ -352,7 +353,7 @@ wss.on('connection', (ws,__req,__user) => {
   ws.on('message', (message) => {
     try {
       const msg = JSON.parse(message)
-      if (msg.type == "cmd" && permissionsManager.can(user,"SEND_COMMAND").isAllowed) {
+      if (msg.type == "cmd" && permissionManager.can(user,"SEND_COMMAND").isAllowed) {
         bds.sendCommand(`${String(msg.data)}`)
       }
     } catch(e) {
@@ -383,7 +384,7 @@ function WSbroadcast(json) {
     const user = wsC[1]
     if (ws.readyState === WebSocket.OPEN) {
       const perm = wsTypeToPerm[json.type]
-      if (permissionsManager.can(user,perm).isAllowed) ws.send(sendJSON);
+      if (permissionManager.can(user,perm).isAllowed) ws.send(sendJSON);
     } else if (ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
       wsClients.delete(ws)
     }
@@ -518,7 +519,7 @@ if (config.webUi.basicAuth.enable) {
 
 app.get('/api/getwstoken',(req,res,next)=>{
   try {
-    if (!permissionsManager.canAny(req.user,["VIEW_BLOCKEVENTS","VIEW_SERVER_INFO","VIEW_JOBS","VIEW_CONSOLE"])) return res.status(403).send({message:"この操作を行う権限がどれもありません。",required:["VIEW_BLOCKEVENTS","VIEW_SERVER_INFO","VIEW_JOBS","VIEW_CONSOLE"]});
+    if (!permissionManager.canAny(req.user,["VIEW_BLOCKEVENTS","VIEW_SERVER_INFO","VIEW_JOBS","VIEW_CONSOLE"])) return res.status(403).send({message:"この操作を行う権限がどれもありません。",required:["VIEW_BLOCKEVENTS","VIEW_SERVER_INFO","VIEW_JOBS","VIEW_CONSOLE"]});
     const token = wst.gettoken(req.user)
     return res.type("json").send(JSON.stringify({token},null,2)) 
   }catch(err) {
@@ -535,7 +536,7 @@ const apisRouter = express.Router();
 // ?findtype=reason|id&findvalue=hogehoge
 // ?page=1
 /**@typedef {{id:number,time:number,type:number,player:string|null,message:string|null,metadata:string|null}} EventsContent */
-apisRouter.get('/logs',permissionsManager.require("VIEW_LOGS"),(req,res,next)=>{
+apisRouter.get('/logs',permissionManager.require("VIEW_LOGS"),(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -596,7 +597,7 @@ apisRouter.get('/logs',permissionsManager.require("VIEW_LOGS"),(req,res,next)=>{
 })
 
 // オンラインリスト
-apisRouter.get('/onlinelist',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
+apisRouter.get('/onlinelist',permissionManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const onlineList = BSMAPI.getOnlineList()
     res.type("application/json").send(onlineList)
@@ -606,7 +607,7 @@ apisRouter.get('/onlinelist',permissionsManager.require("VIEW_PLAYERS"),(req,res
 })
 
 // プレイヤー詳細情報取得
-apisRouter.get('/player/:playername/info',permissionsManager.require("VIEW_PLAYERS"),async(req,res,next)=>{
+apisRouter.get('/player/:playername/info',permissionManager.require("VIEW_PLAYERS"),async(req,res,next)=>{
   try {
     const playername = req.params.playername
 
@@ -627,7 +628,7 @@ apisRouter.get('/player/:playername/info',permissionsManager.require("VIEW_PLAYE
 })
 
 // 死亡ログ
-apisRouter.get('/player/:playername/deaths',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
+apisRouter.get('/player/:playername/deaths',permissionManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const playername = req.params.playername
 
@@ -650,7 +651,7 @@ apisRouter.get('/player/:playername/deaths',permissionsManager.require("VIEW_PLA
 })
 
 // ログアウトログ
-apisRouter.get('/player/:playername/lastlogout',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
+apisRouter.get('/player/:playername/lastlogout',permissionManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const playername = req.params.playername
 
@@ -670,7 +671,7 @@ apisRouter.get('/player/:playername/lastlogout',permissionsManager.require("VIEW
 })
 
 // BAN系だけど流れ的にAPIの方
-apisRouter.get('/player/:playername/isbanned',permissionsManager.require("VIEW_PLAYERS"),(req,res,next)=>{
+apisRouter.get('/player/:playername/isbanned',permissionManager.require("VIEW_PLAYERS"),(req,res,next)=>{
   try {
     const playername = req.params.playername
     // プレイヤー名が空の場合に処理せず返す
@@ -692,7 +693,7 @@ apisRouter.get('/player/:playername/isbanned',permissionsManager.require("VIEW_P
 const banRouter = express.Router()
 
 // BAN
-banRouter.post('/ban',permissionsManager.require("BAN_PLAYER"),(req,res,next)=>{
+banRouter.post('/ban',permissionManager.require("BAN_PLAYER"),(req,res,next)=>{
   try {
     const {playername,reason,expiredtime,author} = req.body
 
@@ -708,7 +709,7 @@ banRouter.post('/ban',permissionsManager.require("BAN_PLAYER"),(req,res,next)=>{
 })
 
 // BanList
-banRouter.get('/list',permissionsManager.require("VIEW_BANS"),(req,res,next)=>{
+banRouter.get('/list',permissionManager.require("VIEW_BANS"),(req,res,next)=>{
   try {
     const list = BSMAPI.ban.list()
     res.type("application/json").send(list)
@@ -718,7 +719,7 @@ banRouter.get('/list',permissionsManager.require("VIEW_BANS"),(req,res,next)=>{
 })
 
 // Pardon
-banRouter.post('/pardon',permissionsManager.require("PARDON_PLAYER"),(req,res,next)=>{
+banRouter.post('/pardon',permissionManager.require("PARDON_PLAYER"),(req,res,next)=>{
   try {
     const playername = req.body.playername
     const pardonResponse = BSMAPI.ban.pardon(playername)
@@ -736,7 +737,7 @@ apisRouter.use("/ban",banRouter)
 const backupRouter = express.Router()
 
 // Backup
-backupRouter.post('/backup',permissionsManager.require("CREATE_BACKUP"),(req,res,next)=>{
+backupRouter.post('/backup',permissionManager.require("CREATE_BACKUP"),(req,res,next)=>{
   try {
     let isFull = req.body.fullbackup
     if (typeof isFull !== "boolean") isFull = false;
@@ -748,7 +749,7 @@ backupRouter.post('/backup',permissionsManager.require("CREATE_BACKUP"),(req,res
 })
 
 // Restore
-backupRouter.post('/restore',permissionsManager.require("RESTORE_BACKUP"),(req,res,next)=>{
+backupRouter.post('/restore',permissionManager.require("RESTORE_BACKUP"),(req,res,next)=>{
   try {
     const target = req.body.target
     const {jobID} = BSMAPI.backup.restore(target)
@@ -761,7 +762,7 @@ backupRouter.post('/restore',permissionsManager.require("RESTORE_BACKUP"),(req,r
 })
 
 // Info
-backupRouter.get('/info/:backupid',permissionsManager.require("VIEW_BACKUPS"),(req,res,next)=>{
+backupRouter.get('/info/:backupid',permissionManager.require("VIEW_BACKUPS"),(req,res,next)=>{
   try {
     const target = req.params.backupid
     const info = BSMAPI.backup.BackupManager.getBackupFromID(target)
@@ -779,7 +780,7 @@ backupRouter.get('/info/:backupid',permissionsManager.require("VIEW_BACKUPS"),(r
 
 
 // Export
-backupRouter.post('/export',permissionsManager.require("EXPORT_BACKUP"),(req,res,next)=>{
+backupRouter.post('/export',permissionManager.require("EXPORT_BACKUP"),(req,res,next)=>{
   try {
     const target = req.body.target
     const exportRes = BSMAPI.backup.export(target)
@@ -798,7 +799,7 @@ backupRouter.post('/export',permissionsManager.require("EXPORT_BACKUP"),(req,res
 // ?sort=time|daleteat
 // ?findtype=reason|id&findvalue=hogehoge
 // ?page=1
-backupRouter.get('/list',permissionsManager.require("VIEW_BACKUPS"),async(req,res,next)=>{
+backupRouter.get('/list',permissionManager.require("VIEW_BACKUPS"),async(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -890,7 +891,7 @@ apisRouter.use("/backup",backupRouter)
 // ?x=0&y=0&z=0
 // ?page=1
 /**@typedef {{id:number,action:number,player:string,time:number,typeid:string,dimension:string,x:number,y:number,z:number}} BlockEventContent */
-apisRouter.get('/blockevents',permissionsManager.require("VIEW_BLOCKEVENTS"),(req,res,next)=>{
+apisRouter.get('/blockevents',permissionManager.require("VIEW_BLOCKEVENTS"),(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -977,7 +978,7 @@ apisRouter.get('/blockevents',permissionsManager.require("VIEW_BLOCKEVENTS"),(re
 const debugRouter = express.Router()
 
 // WalCheckPoint
-debugRouter.post("/walcheckpoint",permissionsManager.require("DB_MAINTENANCE"),(req,res,next)=>{
+debugRouter.post("/walcheckpoint",permissionManager.require("DB_MAINTENANCE"),(req,res,next)=>{
   try {
     // "PASSIVE" | "RESTART" | "TRUNCATE" | undefined
     const checkpointRes = BSMAPI.db.WALCheckPoint(req.body?.mode)
@@ -991,7 +992,7 @@ debugRouter.post("/walcheckpoint",permissionsManager.require("DB_MAINTENANCE"),(
 
 // ServerForceRestat
 const forceRestartToken = new Map()
-debugRouter.post('/server/forcerestart',permissionsManager.require("FORCE_RESTART"),(req,res,next)=>{
+debugRouter.post('/server/forcerestart',permissionManager.require("FORCE_RESTART"),(req,res,next)=>{
   try {
     const token = v4()
     const expired = Date.now()+1000*60*5
@@ -1002,7 +1003,7 @@ debugRouter.post('/server/forcerestart',permissionsManager.require("FORCE_RESTAR
   }
 })
 // ServerRestat Comfim
-debugRouter.post('/server/forcerestart/confirm',permissionsManager.require("FORCE_RESTART"),(req,res,next)=>{
+debugRouter.post('/server/forcerestart/confirm',permissionManager.require("FORCE_RESTART"),(req,res,next)=>{
   try {
     const token = req.body.token
     if (!token) return res.status(400).send("Validation Error");
@@ -1022,7 +1023,7 @@ debugRouter.post('/server/forcerestart/confirm',permissionsManager.require("FORC
 })
 
 // CheckUpdate
-debugRouter.get('/server/checkupdate',permissionsManager.require("VIEW_SERVER_INFO"),async(req,res,next)=>{
+debugRouter.get('/server/checkupdate',permissionManager.require("VIEW_SERVER_INFO"),async(req,res,next)=>{
   try {
     const updateInfo = await BSMAPI.BDS.CheckUpdate()
     res.type("application/json").send(updateInfo)
@@ -1033,7 +1034,7 @@ debugRouter.get('/server/checkupdate',permissionsManager.require("VIEW_SERVER_IN
 
 // BDS Update
 const BDSUpdateToken = new Map()
-debugRouter.post('/server/update',permissionsManager.require("UPDATE_SERVER"),(req,res,next)=>{
+debugRouter.post('/server/update',permissionManager.require("UPDATE_SERVER"),(req,res,next)=>{
   try {
     const token = v4()
     const expired = Date.now()+1000*60*5
@@ -1045,7 +1046,7 @@ debugRouter.post('/server/update',permissionsManager.require("UPDATE_SERVER"),(r
 })
 
 // BDS Update confirm
-debugRouter.post('/server/update/confirm',permissionsManager.require("UPDATE_SERVER"),async(req,res,next)=>{
+debugRouter.post('/server/update/confirm',permissionManager.require("UPDATE_SERVER"),async(req,res,next)=>{
   try {
     const token = req.body.token
     if (!token) return res.status(400).send("Validation Error");
@@ -1065,7 +1066,7 @@ debugRouter.post('/server/update/confirm',permissionsManager.require("UPDATE_SER
 })
 
 // DebugInfo
-debugRouter.get('/info',permissionsManager.require("VIEW_SERVER_INFO"),async(req,res,next)=>{
+debugRouter.get('/info',permissionManager.require("VIEW_SERVER_INFO"),async(req,res,next)=>{
   try {
     const info = await BSMAPI.getInfo()
     const DBsize = await BSMAPI.db.getSize()
@@ -1106,7 +1107,7 @@ app.use("/api",apisRouter)
 
 
 
-app.get("/temp/ExportBackup/:file",permissionsManager.require("EXPORT_BACKUP"),async(req,res,next)=>{
+app.get("/temp/ExportBackup/:file",permissionManager.require("EXPORT_BACKUP"),async(req,res,next)=>{
   try {
     if (!req.params.file) return res.sendStatus(400);
     const jobs = [...JobManager.jobs.values()]
@@ -1119,7 +1120,7 @@ app.get("/temp/ExportBackup/:file",permissionsManager.require("EXPORT_BACKUP"),a
 
   }catch(e){next(e)}
 })
-app.get("/api/jobs/list",permissionsManager.require("VIEW_JOBS"),(req,res,next)=>{
+app.get("/api/jobs/list",permissionManager.require("VIEW_JOBS"),(req,res,next)=>{
   try {
     const per = 300
     let page = Number(req.query.page)
@@ -1188,7 +1189,7 @@ app.get("/api/jobs/list",permissionsManager.require("VIEW_JOBS"),(req,res,next)=
 })
 
 
-app.get("/api/jobs/info/:jobid",permissionsManager.require("VIEW_JOBS"),(req,res,next)=>{
+app.get("/api/jobs/info/:jobid",permissionManager.require("VIEW_JOBS"),(req,res,next)=>{
   try {
     const jobid = req.params.jobid
     const job = JobManager.getJob(jobid)

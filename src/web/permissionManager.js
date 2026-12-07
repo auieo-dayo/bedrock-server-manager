@@ -100,7 +100,7 @@ export class PermissionManager {
             const user = req.user
             if (user.role === roleName) {
                 next()
-            } else return res.status(403).send({message:"この操作を行う権限がありません。",requiredRole:roleNmae})
+            } else return res.status(403).send({message:"この操作を行う権限がありません。",requiredRole:roleName})
         }
         return result
     }

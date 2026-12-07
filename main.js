@@ -471,6 +471,30 @@ app.post("/api/login",async(req,res,next)=>{
   }
 })
 
+
+// 認証ミドルウェア
+app.use("/",(req,res,next)=>{
+  try {
+    const PUBLIC_PATHS = ["/api/login", "/api/startup", "/api/bds/send"];
+    if (PUBLIC_PATHS.includes(req.path)) return next();
+    
+    /**@type {string} */
+    const token = req.cookies["session"];
+    const tokenInfo = sessionManager.verify(token)
+    if (!tokenInfo.isValid) return res.status(401).send({ message: "ログインが必要です" });
+
+    const userInfo = userManager.fetchUserFromUserID(tokenInfo.user_id)
+    if (!userInfo) return res.status(401).send({ message: "ログインが必要です" });
+    /**@type {ERequestUserContent} */
+    const result = {...userInfo,passwordhash:undefined,sessionhash:tokenInfo.sessionhash,token:tokenInfo.token}
+    req.user = result
+    next()
+  }catch(e) {
+    next(e)
+  }
+})
+
+
 // logout
 app.post("/api/logout",(req,res,next)=>{
   try {
@@ -510,29 +534,9 @@ app.patch("/api/changeusername",async(req,res,next)=>{
     if (!result.success) return res.status(401).send({message:result.reason});
     res.sendStatus(204)
   }catch(e) {
-    next(e)
-  }
-})
-
-// 認証ミドルウェア
-app.use("/",(req,res,next)=>{
-  try {
-    const PUBLIC_PATHS = ["/api/user/login", "/api/user/startup", "/api/bds/send"];
-    if (PUBLIC_PATHS.includes(req.path)) return next();
-    
-    /**@type {string} */
-    const token = req.cookies["session"];
-    const tokenInfo = sessionManager.verify(token)
-    if (!tokenInfo.isValid) return res.status(401).send({ message: "ログインが必要です" });
-
-    const userInfo = userManager.fetchUserFromUserID(tokenInfo.user_id)
-    if (!userInfo) return res.status(401).send({ message: "ログインが必要です" });
-    /**@type {ERequestUserContent} */
-    const result = {...userInfo,passwordhash:undefined,sessionhash:tokenInfo.sessionhash,token:tokenInfo.token}
-    req.user = result
-    next()
-  }catch(e) {
-    next(e)
+    if (e.message === "changePassUser Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
   }
 })
 
@@ -1139,14 +1143,14 @@ userRouter.post("/",async(req,res,next)=>{
   try {
     const password = crypto.randomBytes(16).toString("base64url")
     
-    const {permissions} = await userManager.addUser("viewer",req.body.username,password,req.body.permission)
+    const {permissions} = await userManager.addUser("viewer",req.body.username,password,req.body.permissions)
     return res.status(201).send({username:req.body.username,password,permissions})
 
   }catch(e) {
     if (e.code === "SQLITE_CONSTRAINT_UNIQUE") {
       res.status(409).send({ message: "指定されたユーザーネームは既に使用されています。" });
     }
-    if (e.message === "addUser Validation Error") {
+    else if (e.message === "addUser Validation Error") {
       res.status(400).send({ message: "Validation Error" });
     } else next(e);
   }
@@ -1155,8 +1159,8 @@ userRouter.post("/",async(req,res,next)=>{
 // List
 userRouter.get("/list",(req,res,next)=>{
   try {
-    /**@type {(Omit<UserContent, 'passwordhash'> & { passwordhash: undefined })[] | undefined[]} */
-    const list = userManager.userList().map((v)=>({...v,passwordhash:undefined}));
+    /**@type {(Omit<UserContent, 'passwordhash'|'permissions'> & { passwordhash: undefined,permissions:string[] })[] | undefined[]} */
+    const list = userManager.userList().map((v)=>({...v,passwordhash:undefined,permissions:permissionManager.toFlagNames(v.permissions)}));
     return res.send(list)
   } catch(e) {
     next(e)
@@ -1195,6 +1199,7 @@ userRouter.delete("/:id",(req,res,next)=>{
   try {
     const result = userManager.deleteUser(req.params.id) 
     if (!result.success) return res.status(400).send(result.reason);
+    sessionManager.destroyAll(req.params.id)
     res.sendStatus(204)
   }catch(e) {
     next(e)

@@ -64,10 +64,10 @@ export class UserManager {
      */
     async changePassUser(userId,nowPass,newPass) {
         if (typeof userId !== "string" || typeof nowPass !== "string" || typeof newPass !== "string") throw new Error("addUser Validation Error");
-        if (newPass.length <= 12) throw new Error("changePassUser Validation Error");
+        if (newPass.length < 12) throw new Error("changePassUser Validation Error");
 
         const userInfo = this.fetchUserFromUserID(userId)
-        if (!await this.verifyPassword(nowPass,userInfo.passwordhash) || !userInfo) {
+        if (!userInfo || !await this.verifyPassword(nowPass,userInfo.passwordhash)) {
             return {success:false,reason:"ユーザーかパスワードが正しくありません。"}
         } 
         const passHash = await this.hashPassword(newPass)
@@ -84,10 +84,10 @@ export class UserManager {
      */
     async changeUserName(userId,newName) {
         if (typeof userId !== "string" || typeof newName !== "string") throw new Error("addUser Validation Error");
-        if (newName.length <= 8) throw new Error("changeUserName Validation Error");
+        if (newName.length < 8) throw new Error("changeUserName Validation Error");
         const userInfo = this.fetchUserFromUserID(userId)
-        if (!await this.verifyPassword(nowPass,userInfo.passwordhash) || !userInfo) {
-            return {success:false,reason:"ユーザーが正しくありません。"}
+        if (!userInfo) {
+            return {success:false,reason:"ユーザーが見つかりません。"}
         } 
         const SQL = "UPDATE users SET username = ? WHERE id = ?;"
         this.logManager.db.prepare(SQL).run(newName,userInfo.id)
@@ -140,7 +140,7 @@ export class UserManager {
      */
     async addUser(role,username,password,__permissions) {
         if (typeof username !== "string" || typeof password !== "string" || !["owner","viewer"].includes(role)) throw new Error("addUser Validation Error");
-        if (username.length <= 8 || password.length <= 12) throw new Error("addUser Validation Error");
+        if (username.length < 8 || password.length < 12) throw new Error("addUser Validation Error");
         if (Array.isArray(__permissions)) {
             if (__permissions.some((v)=>typeof v !== "string")) {
                 throw new Error("addUser Validation Error")

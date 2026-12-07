@@ -63,7 +63,7 @@ export class UserManager {
      * @returns 
      */
     async changePassUser(userId,nowPass,newPass) {
-        if (typeof userId !== "string" || typeof nowPass !== "string" || typeof newPass !== "string") throw new Error("addUser Validation Error");
+        if (typeof userId !== "string" || typeof nowPass !== "string" || typeof newPass !== "string") throw new Error("changePassUser Validation Error");
         if (newPass.length < 12) throw new Error("changePassUser Validation Error");
 
         const userInfo = this.fetchUserFromUserID(userId)
@@ -83,7 +83,7 @@ export class UserManager {
      * @returns 
      */
     async changeUserName(userId,newName) {
-        if (typeof userId !== "string" || typeof newName !== "string") throw new Error("addUser Validation Error");
+        if (typeof userId !== "string" || typeof newName !== "string") throw new Error("changeUserName Validation Error");
         if (newName.length < 8) throw new Error("changeUserName Validation Error");
         const userInfo = this.fetchUserFromUserID(userId)
         if (!userInfo) {

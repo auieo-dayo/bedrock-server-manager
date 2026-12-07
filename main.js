@@ -520,7 +520,9 @@ app.patch("/api/changepassword",async(req,res,next)=>{
     sessionManager.destroyAll(user.id)
     res.sendStatus(204)
   }catch(e) {
-    next(e)
+    if (e.message === "changePassUser Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
   }
 })
 

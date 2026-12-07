@@ -534,7 +534,7 @@ app.patch("/api/changeusername",async(req,res,next)=>{
     if (!result.success) return res.status(401).send({message:result.reason});
     res.sendStatus(204)
   }catch(e) {
-    if (e.message === "changePassUser Validation Error") {
+    if (e.message === "changeUserName Validation Error") {
       res.status(400).send("Validation Error")
     } else next(e);
   }

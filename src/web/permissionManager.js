@@ -47,6 +47,12 @@ export class PermissionManager {
     addFlag(flags, flag) {return Number(BigInt(flags) | BigInt(flag))}
     removeFlag(flags, flag) {return Number(BigInt(flags) & ~BigInt(flag))}
 
+    toFlagNames(value) {
+        return this.permissions
+            .filter(p => this.hasFlag(value, p.value))
+            .map(p => p.name);
+    }
+
     /**
      * 
      * @param {ERequestUserContent} user 
@@ -78,6 +84,23 @@ export class PermissionManager {
             if (result.isAllowed) {
                 next()
             } else return res.status(403).send({message:"この操作を行う権限がありません。",required:result.flag.name})
+        }
+        return result
+    }
+
+    requireRole(roleName) {
+        /**
+         * 
+         * @param {Request} req 
+         * @param {Response} res 
+         * @param {NextFunction} next 
+         */
+        const result = (req,res,next)=>{
+            /**@type {ERequestUserContent} */
+            const user = req.user
+            if (user.role === roleName) {
+                next()
+            } else return res.status(403).send({message:"この操作を行う権限がありません。",requiredRole:roleNmae})
         }
         return result
     }

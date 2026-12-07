@@ -55,9 +55,16 @@ export class UserManager {
         return (count === 0)
     }
 
+    /**
+     * 
+     * @param {string} userId 
+     * @param {string} nowPass 
+     * @param {string} newPass 
+     * @returns 
+     */
     async changePassUser(userId,nowPass,newPass) {
         if (typeof userId !== "string" || typeof nowPass !== "string" || typeof newPass !== "string") throw new Error("addUser Validation Error");
-        if (newPass.length <= 12) throw new Error("addUser Validation Error");
+        if (newPass.length <= 12) throw new Error("changePassUser Validation Error");
 
         const userInfo = this.fetchUserFromUserID(userId)
         if (!await this.verifyPassword(nowPass,userInfo.passwordhash) || !userInfo) {
@@ -66,6 +73,61 @@ export class UserManager {
         const passHash = await this.hashPassword(newPass)
         const SQL = "UPDATE users SET passwordhash = ? WHERE id = ?;"
         this.logManager.db.prepare(SQL).run(passHash,userInfo.id)
+        return {success:true}
+    }
+
+    /**
+     * 
+     * @param {string} userId 
+     * @param {string} newName 
+     * @returns 
+     */
+    async changeUserName(userId,newName) {
+        if (typeof userId !== "string" || typeof newName !== "string") throw new Error("addUser Validation Error");
+        if (newName.length <= 8) throw new Error("changeUserName Validation Error");
+        const userInfo = this.fetchUserFromUserID(userId)
+        if (!await this.verifyPassword(nowPass,userInfo.passwordhash) || !userInfo) {
+            return {success:false,reason:"ユーザーが正しくありません。"}
+        } 
+        const SQL = "UPDATE users SET username = ? WHERE id = ?;"
+        this.logManager.db.prepare(SQL).run(newName,userInfo.id)
+        return {success:true}
+    }
+
+    /**
+     * 
+     * @param {string} userId 
+     * @param {string[]} __permissions
+     * @returns 
+     */
+    changePerm(userId,__permissions) {
+        if (typeof userId !== "string") throw new Error("changePerm Validation Error");
+        if (Array.isArray(__permissions)) {
+            if (__permissions.some((v)=>typeof v !== "string")) {
+                throw new Error("changePerm Validation Error")
+            }
+        } else throw new Error("changePerm Validation Error");
+
+        const userInfo = this.fetchUserFromUserID(userId)
+        if (!userInfo) return {success:false,reason:"ユーザーが見つかりません。"};
+
+        let permissions = 0;
+        for (const __perm of __permissions) {
+            const perm = this.PermissionManager.permissions.find((v)=>(v.name === __perm))
+            if(!perm) continue;
+            permissions = this.PermissionManager.addFlag(permissions,perm.value)
+        }
+        const SQL = "UPDATE users SET permissions = ? WHERE id = ?;"
+        this.logManager.db.prepare(SQL).run(permissions,userId)
+        return {success:true}
+    }
+
+    deleteUser(userid) {
+        const user = this.fetchUserFromUserID(userid)
+        if (!user) return {success:false,reason:"ユーザーが見つかりません。"}
+        if (user.role === "owner") return {success:false,reason:"Ownerは削除できません"};
+        const SQL = "DELETE FROM users WHERE id = ?;"
+        this.logManager.db.prepare(SQL).run(userid)
         return {success:true}
     }
 
@@ -96,18 +158,24 @@ export class UserManager {
         const userid = v4()
         const SQL = `INSERT INTO users (id,username,passwordhash,role,createat,permissions) VALUES (?,?,?,?,?,?);` 
         this.logManager.db.prepare(SQL).run(userid,username,passHash,role,Date.now(),permissions)
+        return {permissions}
     }
 
     fetchUserFromUsername(username) {
         if (typeof username !== "string") throw new Error("fetchUserFromUsername Validation Error");
         /**@type {UserContent | undefined} */
-        const result = this.logManager.db.prepare("SELECT * FROM users WHERE username = ?").get(username)
+        const result = this.logManager.db.prepare("SELECT * FROM users WHERE username = ?;").get(username)
         return result
     }
     fetchUserFromUserID(userId) {
         if (typeof userId !== "string") throw new Error("fetchUserFromUserID Validation Error");
         /**@type {UserContent | undefined} */
-        const result = this.logManager.db.prepare("SELECT * FROM users WHERE id = ?").get(userId)
+        const result = this.logManager.db.prepare("SELECT * FROM users WHERE id = ?;").get(userId)
+        return result
+    }
+    userList() {
+        /**@type {UserContent[] | undefined[]} */
+        const result = this.logManager.db.prepare("SELECT * FROM users;").all()
         return result
     }
 }

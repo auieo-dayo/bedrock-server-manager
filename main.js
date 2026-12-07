@@ -417,7 +417,7 @@ app.use(express.static(path.join(root,"www")))
 
 // ログイン系
 // オーナーがいないときの設定用API
-app.post("/api/user/startup", async (req, res, next) => {
+app.post("/api/startup", async (req, res, next) => {
   if (!notAssignedOwner.flag) return res.sendStatus(403);
 
   const code = String(req.body?.code ?? "");
@@ -446,7 +446,7 @@ app.post("/api/user/startup", async (req, res, next) => {
   }
 });
 
-app.post("/api/user/login",async(req,res,next)=>{
+app.post("/api/login",async(req,res,next)=>{
   try {
     const { username , password } = req.body;
     
@@ -471,7 +471,48 @@ app.post("/api/user/login",async(req,res,next)=>{
   }
 })
 
-// logoutは下の方
+// logout
+app.post("/api/logout",(req,res,next)=>{
+  try {
+    /**@type {ERequestUserContent} */
+    const user = req.user
+    if (!user) return res.sendStatus(204);
+    sessionManager.destroy(user.token)
+    res.clearCookie("session");
+    return res.sendStatus(204)
+  }catch(e){
+    next(e)
+  }
+})
+
+// パスワード変更
+app.patch("/api/changepassword",async(req,res,next)=>{
+  try {
+    /**@type {ERequestUserContent} */
+    const user = req.user
+    if (!user) return res.sendStatus(204);
+    const result = await userManager.changePassUser(user.id,req.body.password,req.body.newpassword)
+    if (!result.success) return res.status(401).send({message:result.reason});
+    sessionManager.destroyAll(user.id)
+    res.sendStatus(204)
+  }catch(e) {
+    next(e)
+  }
+})
+
+// ユーザーネーム変更
+app.patch("/api/changeusername",async(req,res,next)=>{
+  try {
+    /**@type {ERequestUserContent} */
+    const user = req.user
+    if (!user) return res.sendStatus(204);
+    const result = await userManager.changeUserName(user.id,req.body.username)
+    if (!result.success) return res.status(401).send({message:result.reason});
+    res.sendStatus(204)
+  }catch(e) {
+    next(e)
+  }
+})
 
 // 認証ミドルウェア
 app.use("/",(req,res,next)=>{
@@ -740,7 +781,7 @@ apisRouter.use("/ban",banRouter)
 const backupRouter = express.Router()
 
 // Backup
-backupRouter.post('/backup',permissionManager.require("CREATE_BACKUP"),(req,res,next)=>{
+backupRouter.post('/',permissionManager.require("CREATE_BACKUP"),(req,res,next)=>{
   try {
     let isFull = req.body.fullbackup
     if (typeof isFull !== "boolean") isFull = false;
@@ -1091,34 +1132,74 @@ apisRouter.use("/debug",debugRouter)
 
 // ユーザー操作系
 const userRouter = express.Router()
+userRouter.use(permissionManager.requireRole("owner"))
 
-userRouter.post("/logout",(req,res,next)=>{
+// ユーザー作成
+userRouter.post("/",async(req,res,next)=>{
   try {
-    /**@type {ERequestUserContent} */
-    const user = req.user
-    sessionManager.destroy(user.token)
-    res.clearCookie("session");
-    return res.sendStatus(204)
-  }catch(e){
+    const password = crypto.randomBytes(16).toString("base64url")
+    
+    const {permissions} = await userManager.addUser("viewer",req.body.username,password,req.body.permission)
+    return res.status(201).send({username:req.body.username,password,permissions})
+
+  }catch(e) {
+    if (e.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      res.status(409).send({ message: "指定されたユーザーネームは既に使用されています。" });
+    }
+    if (e.message === "addUser Validation Error") {
+      res.status(400).send({ message: "Validation Error" });
+    } else next(e);
+  }
+})
+
+// List
+userRouter.get("/list",(req,res,next)=>{
+  try {
+    /**@type {(Omit<UserContent, 'passwordhash'> & { passwordhash: undefined })[] | undefined[]} */
+    const list = userManager.userList().map((v)=>({...v,passwordhash:undefined}));
+    return res.send(list)
+  } catch(e) {
     next(e)
   }
 })
 
-// パスワード変更
-userRouter.patch("/changepassword",async(req,res,next)=>{
+// UserInfo
+userRouter.get("/:id",(req,res,next)=>{
   try {
-    /**@type {ERequestUserContent} */
-    const user = req.user
-    const result = await userManager.changePassUser(user.id,req.body.password,req.body.newpassword)
-    if (!result.success) return res.status(401).send({message:result.reason});
-    sessionManager.destroyAll(user.id)
+    const id = req.params.id
+    const user = userManager.fetchUserFromUserID(id)
+    if (!user) return res.sendStatus(404);
+    const perm = permissionManager.toFlagNames(user.permissions)
+    /**@type {Omit<UserContent,'passwordhash'> & { passwordhash: undefined,permissions:string[] }} */
+    const result = {...user,passwordhash:undefined,permissions:perm}
+    return res.send(result)
+  } catch(e) {next(e)}
+})
+
+// 権限変更 
+userRouter.patch("/:id",(req,res,next)=>{
+  try {
+    const perm = req.body.permissions
+    const result = userManager.changePerm(req.params.id,perm)
+    if (!result.success) return res.status(400).send(result.reason);
+    res.sendStatus(204)
+  }catch(e){
+    if (e.message === "changePerm Validation Error") {
+      res.status(400).send({ message: "Validation Error" });
+    } else next(e);
+  }
+})
+
+// ユーザー削除
+userRouter.delete("/:id",(req,res,next)=>{
+  try {
+    const result = userManager.deleteUser(req.params.id) 
+    if (!result.success) return res.status(400).send(result.reason);
     res.sendStatus(204)
   }catch(e) {
     next(e)
   }
 })
-
-
 
 
 

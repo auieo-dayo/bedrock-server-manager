@@ -55,7 +55,19 @@ export class UserManager {
         return (count === 0)
     }
 
+    async changePassUser(userId,nowPass,newPass) {
+        if (typeof userId !== "string" || typeof nowPass !== "string" || typeof newPass !== "string") throw new Error("addUser Validation Error");
+        if (newPass.length <= 12) throw new Error("addUser Validation Error");
 
+        const userInfo = this.fetchUserFromUserID(userId)
+        if (!await this.verifyPassword(nowPass,userInfo.passwordhash) || !userInfo) {
+            return {success:false,reason:"ユーザーかパスワードが正しくありません。"}
+        } 
+        const passHash = await this.hashPassword(newPass)
+        const SQL = "UPDATE users SET passwordhash = ? WHERE id = ?;"
+        this.logManager.db.prepare(SQL).run(passHash,userInfo.id)
+        return {success:true}
+    }
 
     /**
      * 
@@ -66,6 +78,7 @@ export class UserManager {
      */
     async addUser(role,username,password,__permissions) {
         if (typeof username !== "string" || typeof password !== "string" || !["owner","viewer"].includes(role)) throw new Error("addUser Validation Error");
+        if (username.length <= 8 || password.length <= 12) throw new Error("addUser Validation Error");
         if (Array.isArray(__permissions)) {
             if (__permissions.some((v)=>typeof v !== "string")) {
                 throw new Error("addUser Validation Error")

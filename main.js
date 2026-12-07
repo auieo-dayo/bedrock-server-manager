@@ -77,7 +77,7 @@ const sessionManager = new SessionManager(logm)
 const userManager = new UserManager(logm,permissionManager)
 
 // DUMMY
-const DUMMY_HASH = await hashPassword(crypto.randomBytes(16).toString("hex"));
+const DUMMY_HASH = await userManager.hashPassword(crypto.randomBytes(16).toString("hex"));
 
 
 // JobManager
@@ -417,7 +417,7 @@ app.use(express.static(path.join(root,"www")))
 
 // ログイン系
 // オーナーがいないときの設定用API
-app.post("/api/startup", async (req, res, next) => {
+app.post("/api/user/startup", async (req, res, next) => {
   if (!notAssignedOwner.flag) return res.sendStatus(403);
 
   const code = String(req.body?.code ?? "");
@@ -439,11 +439,14 @@ app.post("/api/startup", async (req, res, next) => {
     if (e.code === "SQLITE_CONSTRAINT_UNIQUE") {
       res.status(409).send({ message: "指定されたユーザーネームは既に使用されています。" });
     }
-    return next(e);
+
+    if (e.message === "addUser Validation Error") {
+      res.status(400).send({ message: "ユーザーネームまたはパスワードが条件を満たしていません。" });
+    } else next(e);
   }
 });
 
-app.post("/api/login",async(req,res,next)=>{
+app.post("/api/user/login",async(req,res,next)=>{
   try {
     const { username , password } = req.body;
     
@@ -473,7 +476,7 @@ app.post("/api/login",async(req,res,next)=>{
 // 認証ミドルウェア
 app.use("/",(req,res,next)=>{
   try {
-    const PUBLIC_PATHS = ["/api/login", "/api/startup", "/api/bds/send"];
+    const PUBLIC_PATHS = ["/api/user/login", "/api/user/startup", "/api/bds/send"];
     if (PUBLIC_PATHS.includes(req.path)) return next();
     
     /**@type {string} */
@@ -1084,7 +1087,12 @@ debugRouter.get('/info',permissionManager.require("VIEW_SERVER_INFO"),async(req,
 
 apisRouter.use("/debug",debugRouter)
 
-app.post("/api/logout",(req,res,next)=>{
+
+
+// ユーザー操作系
+const userRouter = express.Router()
+
+userRouter.post("/logout",(req,res,next)=>{
   try {
     /**@type {ERequestUserContent} */
     const user = req.user
@@ -1096,8 +1104,21 @@ app.post("/api/logout",(req,res,next)=>{
   }
 })
 
-// ユーザー操作の
-const userRouter = express.Router()
+// パスワード変更
+userRouter.patch("/changepassword",async(req,res,next)=>{
+  try {
+    /**@type {ERequestUserContent} */
+    const user = req.user
+    const result = await userManager.changePassUser(user.id,req.body.password,req.body.newpassword)
+    if (!result.success) return res.status(401).send({message:result.reason});
+    sessionManager.destroyAll(user.id)
+    res.sendStatus(204)
+  }catch(e) {
+    next(e)
+  }
+})
+
+
 
 
 

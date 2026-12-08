@@ -19,7 +19,7 @@ export const permission = [
     {name:"EXPORT_BACKUP",bit:17,description:"バックアップのエクスポート実行と取得"},
     {name:"RESTORE_BACKUP",bit:18,description:"バックアップからの復元を実行"},
     // 19 - DELETE_BACKUP用
-    // 20 - LOCK_BACKUP用
+    {name:"LOCK_BACKUP",bit:20,description:"バックアップの保護を実行"},
     // 21-23は予備
 
     // プレイヤーの管理系

@@ -94,6 +94,7 @@ export class Logger {
             time INTEGER NOT NULL,
             isfull BOOLEAN NOT NULL,
             islocked BOOLEAN DEFAULT FALSE NOT NULL,
+            isprotected BOOLEAN DEFAULT FALSE,
             isdeleted BOOLEAN NOT NULL DEFAULT FALSE,
             deletedat INTEGER,
             worldname TEXT NOT NULL,

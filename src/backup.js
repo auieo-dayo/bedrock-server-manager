@@ -12,7 +12,7 @@ const BSM_NAMESPACE = "42c297e4-28fe-48ec-84f4-238862881153";
 /**@import BDSManager from "./BDS.js" */
 /**@import {Logger} from "./logger.js" */
 
-/**@typedef {{id:string,time:number,isfull:0|1,islocked:0|1,isdeleted:0|1,deleteat:number|null,worldname:string,reason:string,tags:string,author:string|null,metadata:string|null,version:1|2}} BackupContent */
+/**@typedef {{id:string,time:number,isfull:0|1,islocked:0|1,isprotected:0|1,isdeleted:0|1,deletedat:number|null,worldname:string,reason:string,tags:string,author:string|null,metadata:string|null,version:1|2}} BackupContent */
 
 
 const pad = n => String(n).padStart(2, "0");
@@ -298,6 +298,7 @@ class Backup {
     }
 
     async existV1Backups() {
+        if (!await fs.exists(this.bpath)) return false;
         const onlyDirs = async (target) => {
             try {
                 const list = await fs.readdir(target, { withFileTypes: true });
@@ -540,14 +541,14 @@ class Backup {
         const safe = new Date(Date.now() - this.config.backup.autoDeleteAfterDays*24*60*60*1000)
 
         /**@type {BackupContent[]} */
-        const deleteBackup = this.logger.db.prepare("SELECT * FROM backups WHERE worldname = ? AND isdeleted != 1 AND islocked != 1 AND time < ? ORDER BY time ASC;").all(this.worldname,safe.getTime())
+        const deleteBackup = this.logger.db.prepare("SELECT * FROM backups WHERE worldname = ? AND isdeleted != 1 AND islocked != 1 AND isprotected != 1 AND time < ? ORDER BY time ASC;").all(this.worldname,safe.getTime())
         
         const pad = (v)=>String(v).padStart(2,"0");
         for (const backup of deleteBackup) {
             const backupPath = path.join(this.bpath,backup.id)
             const date = new Date(backup.time)
             // フラグの更新
-            this.logger.db.prepare("UPDATE backups SET isdeleted = ?, deletedat = ? WHERE id = ?;").run(1,Date.now(),backup.id)
+            this.logger.db.prepare("UPDATE backups SET isdeleted = 1, deletedat = ? WHERE id = ?;").run(Date.now(),backup.id)
             this.logger.lastUpdate.backups = Date.now()
             // 消去
             await fs.remove(backupPath)
@@ -575,6 +576,39 @@ class Backup {
             await fs.remove(path.join(this.bpath,`${yyyy}`))
         }
         console.log(chalk.green(`Moved All V1Backup(${i})`))
+    }
+
+    /**
+     * @param {string} target 
+     */
+    async lockBackup(target) {
+        const targetBackup = this.getBackupFromID(target)
+        if (!targetBackup) throw new Error("TargetBackup is not found");
+        const targets = await this.getRestoreApplyList(targetBackup.id)
+        for (const backup of targets.applyList.slice(0,-1)) {
+            this.logger.db.prepare(`UPDATE backups SET isprotected=1 WHERE id = ?`).run(backup.id)
+        }
+        this.logger.db.prepare(`UPDATE backups SET islocked=1 WHERE id = ?`).run(targetBackup.id)
+        return {success:true,targets:targets.applyList.map((v)=>v.id)}
+    }
+
+    async unLockBackup(target) {
+        const targetBackup = this.getBackupFromID(target)
+        if (!targetBackup) throw new Error("TargetBackup is not found");
+        const targets = await this.getRestoreApplyList(targetBackup.id)
+        let foundLockedFlag = false
+        let i = 0
+        for (const backup of targets.applyList.slice(0,-1)) {
+            if (foundLockedFlag) continue;
+            if (backup.islocked) {
+                foundLockedFlag = true
+                continue;
+            }
+            i++
+            this.logger.db.prepare(`UPDATE backups SET isprotected=0 WHERE id = ?`).run(backup.id)
+        }
+        this.logger.db.prepare(`UPDATE backups SET islocked=0 WHERE id = ?`).run(targetBackup.id)
+        return {success:true,targets:targets.applyList.slice(0,i).map((v)=>v.id)}
     }
 
     /**

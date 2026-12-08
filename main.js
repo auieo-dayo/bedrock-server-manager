@@ -811,40 +811,9 @@ backupRouter.post('/restore',permissionManager.require("RESTORE_BACKUP"),(req,re
   }
 })
 
-// Info
-backupRouter.get('/info/:backupid',permissionManager.require("VIEW_BACKUPS"),(req,res,next)=>{
-  try {
-    const target = req.params.backupid
-    const info = BSMAPI.backup.BackupManager.getBackupFromID(target)
-    if (!info) {
-      return res.sendStatus(404)
-    } else {
-      return res.type("application/json").status(200).send(info)
-    }
-  } catch(e) {
-    if (e.message === "BackupRestore API Validation Error") {
-      res.status(400).send("Validation Error")
-    } else next(e);
-  }
-})
-
-
-// Export
-backupRouter.post('/export',permissionManager.require("EXPORT_BACKUP"),(req,res,next)=>{
-  try {
-    const target = req.body.target
-    const exportRes = BSMAPI.backup.export(target)
-    res.type("application/json").status(202).send({jobID:exportRes.jobID})
-  }catch(e) {
-    if (e.message === "BackupExport API Validation Error") {
-      res.status(400).send("Validation Error")
-    } else next(e);
-  }
-})
-
 // List
 // ?only=full|locked|deleted
-// ?ignone=full&ignone=locked&ignone=deleted
+// ?ignone=full&ignone=locked&ignone=deleted&ignone=protected
 // ?order=ASC|DSEC
 // ?sort=time|daleteat
 // ?findtype=reason|id&findvalue=hogehoge
@@ -868,6 +837,10 @@ backupRouter.get('/list',permissionManager.require("VIEW_BACKUPS"),async(req,res
         }
         case "locked": {
           conditions.push("islocked=1")
+          break;
+        }
+        case "protected": {
+          conditions.push("isprotected=1")
           break;
         }
         case "deleted": {
@@ -930,6 +903,59 @@ backupRouter.get('/list',permissionManager.require("VIEW_BACKUPS"),async(req,res
     next(e);
   }
 })
+
+
+// Info
+backupRouter.get('/:backupid',permissionManager.require("VIEW_BACKUPS"),(req,res,next)=>{
+  try {
+    const target = req.params.backupid
+    const info = BSMAPI.backup.BackupManager.getBackupFromID(target)
+    if (!info) {
+      return res.sendStatus(404)
+    } else {
+      return res.type("application/json").status(200).send(info)
+    }
+  } catch(e) {
+    if (e.message === "BackupRestore API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+backupRouter.patch('/:backupid',permissionManager.require("LOCK_BACKUP"),async(req,res,next)=>{
+  try {
+    const target = req.params.backupid
+    const info = BSMAPI.backup.BackupManager.getBackupFromID(target)
+    if (!info) return res.sendStatus(404);
+    if (info.isdeleted === 1) return res.status(400).send("削除済みバックアップは変更できません。");
+
+    if (typeof req.body.lock === "undefined") return res.status(400).send("Validation Error");
+    let result;
+    if (req.body.lock) {
+      result = await backup.lockBackup(target)
+    } else {
+      result = await backup.unLockBackup(target)
+    }
+    return res.type("application/json").status(200).send(result)
+    
+  }catch(e){next(e)}
+})
+
+
+// Export
+backupRouter.post('/export',permissionManager.require("EXPORT_BACKUP"),(req,res,next)=>{
+  try {
+    const target = req.body.target
+    const exportRes = BSMAPI.backup.export(target)
+    res.type("application/json").status(202).send({jobID:exportRes.jobID})
+  }catch(e) {
+    if (e.message === "BackupExport API Validation Error") {
+      res.status(400).send("Validation Error")
+    } else next(e);
+  }
+})
+
+
 
 apisRouter.use("/backup",backupRouter)
 

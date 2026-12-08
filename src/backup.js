@@ -597,6 +597,8 @@ class Backup {
         if (!targetBackup) throw new Error("TargetBackup is not found");
         this.logger.db.prepare(`UPDATE backups SET islocked=0 WHERE id = ?`).run(targetBackup.id)
 
+        if (targetBackup.isprotected === 1) return {success:true,targets:[targetBackup.id]};
+
         const targets = await this.getRestoreApplyList(targetBackup.id)
         /**@type {BackupContent[]} */
         const lockedBackups = []

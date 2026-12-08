@@ -1,6 +1,67 @@
 # API ドキュメント
 
-Web API は `config/config.js` の `webUi.port`（既定値 `3000`）で公開されます。全体に 1 分あたり最大 200 リクエストのレート制限があり、`webUi.basicAuth.enable` が有効なら Basic 認証が必要です。
+Web API は `config/config.js` の `webUi.port`（既定値 `3000`）で公開されます。
+`/api/startup`、`/api/login`、`/api/bds/send` を除くAPIはログインセッションが必要です。権限が足りない場合は `403` を返します。`webUi.basicAuth.enable` が有効な環境では、該当する保護対象ルートにBasic認証も適用されます。
+
+## 認証と初回セットアップ
+
+### 初回オーナー登録 `POST /api/startup`
+
+ユーザーがまだ存在しないときだけ、サーバー起動ログに表示されるセットアップコードを使ってオーナーを作成できます。
+
+```json
+{"code":"起動ログに表示されたコード","username":"ownername","password":"12文字以上のパスワード"}
+```
+
+登録成功時は `201`。セットアップコード不正は `401`、オーナー登録済みなら `403`、ユーザー名またはパスワードが短すぎる場合は `400`、重複ユーザー名は `409` です。ユーザー名は8文字以上、パスワードは12文字以上必要です。
+
+### ログイン `POST /api/login`
+
+```json
+{"username":"ownername","password":"your-password"}
+```
+
+成功すると `204` を返し、30日有効のHttpOnly `session` Cookieを設定します。以降のAPIリクエストではCookieを送信してください。ログイン失敗は `401` です。
+
+### セッションとアカウント
+
+| メソッド | パス | 説明 |
+| --- | --- | --- |
+| `POST` | `/api/logout` | 現在のセッションを終了 |
+| `PATCH` | `/api/changepassword` | パスワード変更。本文は `password`, `newpassword`。新パスワードは12文字以上。変更すると全セッションが無効になります。 |
+| `PATCH` | `/api/changeusername` | ユーザー名変更。本文は `username`（8文字以上）。 |
+| `GET` | `/api/my` | ログイン中の自分の情報と権限名 |
+| `GET` | `/api/loggedindevices` | 自分の有効なセッション（接続情報を含む） |
+
+### ユーザー管理（オーナー専用）
+
+`/api/user` 以下は `owner` ロールだけが利用できます。オーナーは個別権限の割り当てに関係なくすべての操作権限を持ちます。作成される `viewer` ユーザーには、指定した権限だけが付与されます。
+
+| メソッド | パス | 説明 |
+| --- | --- | --- |
+| `POST` | `/api/user` | Viewer作成。本文は `username` と権限名の配列 `permissions`。生成された初期パスワードを応答で一度返します。 |
+| `GET` | `/api/user/list` | ユーザー一覧（パスワードハッシュは含まれません） |
+| `GET` | `/api/user/:id` | ユーザー詳細 |
+| `PATCH` | `/api/user/:id` | 権限変更。本文は `{"permissions":["VIEW_LOGS"]}` の形式。 |
+| `DELETE` | `/api/user/:id` | Viewer削除とそのユーザーの全セッション終了 |
+
+## 権限
+
+Viewerの権限は `/api/user` で名前を指定して割り当てます。通常のAPIは各エンドポイントに対応した権限を必要とします。
+
+| 権限名 | 操作 |
+| --- | --- |
+| `VIEW_SERVER_INFO` | サーバー情報、更新確認、WebSocketのCPU/メモリ・TPS/MSPT配信 |
+| `VIEW_LOGS` | `/api/logs` |
+| `VIEW_CONSOLE` | WebSocketのコンソール、チャット、入退室、死亡、サーバーイベント |
+| `VIEW_PLAYERS` | プレイヤー一覧・情報・死亡・ログアウト・BAN状態 |
+| `VIEW_BANS`, `BAN_PLAYER`, `PARDON_PLAYER` | BAN一覧、BAN登録、BAN解除 |
+| `VIEW_BACKUPS`, `CREATE_BACKUP`, `RESTORE_BACKUP`, `EXPORT_BACKUP`, `LOCK_BACKUP` | バックアップ閲覧、作成、復元、エクスポート、保護設定 |
+| `VIEW_BLOCKEVENTS` | ブロックイベントとWebSocketの`blockLog` |
+| `VIEW_JOBS` | ジョブ一覧・詳細とWebSocketのジョブ通知 |
+| `SEND_COMMAND` | WebSocketからBDSコマンド送信 |
+| `RESTART_SERVER`, `FORCE_RESTART`, `UPDATE_SERVER` | 通常再起動、強制再起動、BDS更新 |
+| `DB_MAINTENANCE` | SQLite WALチェックポイント |
 
 ## エンドポイント一覧
 
@@ -15,21 +76,23 @@ Web API は `config/config.js` の `webUi.port`（既定値 `3000`）で公開�
 | `POST` | `/api/ban/ban` | BAN登録 |
 | `GET` | `/api/ban/list` | BAN一覧 |
 | `POST` | `/api/ban/pardon` | BAN解除 |
-| `POST` | `/api/backup/backup` | バックアップ開始 |
+| `POST` | `/api/backup` | バックアップ開始 |
 | `POST` | `/api/backup/restore` | バックアップ復元開始 |
-| `GET` | `/api/backup/info/:backupid` | バックアップ詳細 |
+| `GET` | `/api/backup/:backupid` | バックアップ詳細 |
+| `PATCH` | `/api/backup/:backupid` | バックアップを保護・保護解除 |
 | `POST` | `/api/backup/export` | バックアップ書き出し開始 |
 | `GET` | `/api/backup/list` | バックアップ一覧 |
 | `GET` | `/api/blockevents` | ブロックイベントログ |
 | `POST` | `/api/debug/walcheckpoint` | SQLite WALチェックポイント |
 | `POST` | `/api/debug/server/forcerestart` | 強制再起動確認トークン発行 |
 | `POST` | `/api/debug/server/forcerestart/confirm` | 強制再起動実行 |
+| `POST` | `/api/debug/server/restart` | 通常再起動の開始 |
 | `GET` | `/api/debug/server/checkupdate` | BDS更新確認 |
 | `POST` | `/api/debug/server/update` | BDS更新確認トークン発行 |
 | `POST` | `/api/debug/server/update/confirm` | BDS更新開始 |
 | `GET` | `/api/debug/info` | BSM・DBデバッグ情報 |
 | `GET` | `/api/jobs/list` | 保存済みジョブ一覧 |
-| `GET` | `/api/jobs/info/:jobid` | ジョブ詳細 |
+| `GET` | `/api/jobs/:jobid` | ジョブ詳細 |
 | `GET` | `/api/getwstoken` | WebSocket接続トークン発行 |
 | `POST` | `/api/bds/send` | BDSアドオンからの内部イベント受信（ループバック限定） |
 | `GET` | `/temp/ExportBackup/:file` | エクスポート済みZIP取得 |
@@ -100,7 +163,7 @@ BAN一覧を返します。
 
 ## バックアップ
 
-### `POST /api/backup/backup`
+### `POST /api/backup`
 
 ```json
 {"fullbackup":true}
@@ -116,9 +179,13 @@ BAN一覧を返します。
 
 `target` に `/api/backup/list` で取得したバックアップIDを指定します。開始時に `202` と `jobID` を返します。復元中はBDSが停止・再起動します。
 
-### `GET /api/backup/info/:backupid`
+### `GET /api/backup/:backupid`
 
-バックアップIDに対応するSQLiteのレコードを返します。レコードには `id`, `time`, `isfull`, `islocked`, `isdeleted`, `deletedat`, `worldname`, `reason`, `tags`, `author`, `metadata`, `version` が含まれます。存在しないIDは `404` です。
+バックアップIDに対応するSQLiteのレコードを返します。レコードには `id`, `time`, `isfull`, `islocked`, `isprotected`, `isdeleted`, `deletedat`, `worldname`, `reason`, `tags`, `author`, `metadata`, `version` が含まれます。存在しないIDは `404` です。
+
+### `PATCH /api/backup/:backupid`
+
+バックアップをロックまたはロック解除します。本文は `{"lock":true}` または `{"lock":false}` です。ロックされたバックアップと、その復元に必要なバックアップチェーンは自動削除から保護されます。削除済みバックアップは変更できません。
 
 ### `POST /api/backup/export`
 
@@ -131,7 +198,7 @@ BAN一覧を返します。
 | クエリ | 説明 |
 | --- | --- |
 | `page` | ページ番号（1始まり、300件/ページ） |
-| `only` | `full`, `locked`, `deleted` のいずれかで絞り込み |
+| `only` | `full`, `locked`, `protected`, `deleted` のいずれかで絞り込み |
 | `ignone` | `full`, `locked`, `deleted` を除外。複数指定可。この綴りのパラメータ名です。 |
 | `order` | `ASC` または `DESC`（既定値）。 |
 | `sort` | `time` または `deletedat`。`deletedat` は `only=deleted` のときに適用されます。 |
@@ -206,7 +273,7 @@ BAN一覧を返します。
 | `database.size` | DB本体とWALのサイズ（バイト） |
 | `database.lastUpdate` | `events`, `blockevents`, `backups`, `jobs` の最終更新時刻。時刻はUNIXミリ秒で、BSM起動後まだ更新がない項目は `null` |
 | `database.recodeCount` | `events`, `blockevents`, `backups`, `jobs` の各レコード件数 |
-| `latestBackup` | このBSM起動中に開始した直近バックアップの開始時刻（UNIXミリ秒）とフルバックアップかどうか |
+| `latestBackup` | このBSM起動中に開始した直近バックアップの開始時刻（UNIXミリ秒）と、フルバックアップかどうか |
 
 ## ジョブ状態とエクスポート
 
@@ -224,9 +291,9 @@ BAN一覧を返します。
 | `sort` | `createat` または `lastupdateat`（既定値 `createat`）。 |
 | `findtype`, `findvalue` | `findtype` は `id` または `type`。`findvalue` を部分一致検索します。 |
 
-状態は数値で、`0` = Running、`1` = Ended、`2` = Failed、`3` = Interrupted です。主なジョブ種別（`type`）は `Backup`, `Restore`, `ExportBackup`, `GetPlayerInfo`, `Update` です。
+状態は数値で、`0` = Running、`1` = Ended、`2` = Failed、`3` = Interrupted です。ジョブ種別（`type`）は `Backup`, `Restore`, `ExportBackup`, `GetPlayerInfo`, `Update`, `Restart` です。
 
-### `GET /api/jobs/info/:jobid`
+### `GET /api/jobs/:jobid`
 
 指定したIDのジョブレコードを返します。フィールドは `id`, `type`, `state`, `result`, `message`, `createat`, `lastupdateat` です。
 

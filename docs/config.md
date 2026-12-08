@@ -199,7 +199,7 @@ BDSのアップデート設定を管理します。
 
 ## 5. webUi（Web UI設定）
 
-Web管理画面にアクセスする際の設定です。`webUi` 内で `basicAuth` を設定できます。
+Web管理画面とAPIの設定です。`basicAuth` はアカウント認証に加えて設定できるHTTP Basic認証です。
 
 ### プロパティ
 

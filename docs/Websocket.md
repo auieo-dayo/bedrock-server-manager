@@ -2,7 +2,7 @@
 
 ## 接続
 
-1. `GET /api/getwstoken` を呼び出し、接続トークンを取得します。
+1. セッションCookieをつきで `GET /api/getwstoken` を呼び出し、接続トークンを取得します。トークン発行には `VIEW_BLOCKEVENTS`、`VIEW_SERVER_INFO`、`VIEW_JOBS`、`VIEW_CONSOLE` のいずれかが必要です。
 2. 取得後60秒以内に、次のURLへWebSocket接続します。
 
 ```text
@@ -50,9 +50,9 @@ HTTPSで公開している場合は `wss://` を使用します。トークン�
 ```
 
 `result` はジョブ種別ごとの結果です。失敗時は `isfailed` が `true` になります。
-`jobid` を使って [`GET /api/jobs/info/:jobid`](API.md) で詳細を取得でき、一覧は [`GET /api/jobs/list`](API.md) で参照できます。
+ジョブイベントの受信には `VIEW_JOBS` が必要です。`jobid` を使って [`GET /api/jobs/:jobid`](API.md) で詳細を取得でき、一覧は [`GET /api/jobs/list`](API.md) で参照できます。
 
-CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに配信されます。TPS・MSPTは `type: "tickInfo"` としてBDSアドオンから約1秒ごと（20 tickごと）に配信されます。TPSとMSPTの値は文字列です。
+CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに配信され、`VIEW_SERVER_INFO` が必要です。CPU使用率の `cpuPercent` とメモリの各値は文字列です。TPS・MSPTは `type: "tickInfo"` としてBDSアドオンから約1秒ごと（20 tickごと）に配信され、こちらも `VIEW_SERVER_INFO` が必要です。TPSとMSPTの値は文字列です。
 
 ```json
 {
@@ -75,6 +75,7 @@ CPU・メモリ情報は `type: "liveInfo"` として約3秒ごとに配信さ�
 ```
 
 サーバーは `data` を文字列に変換してBDSへ送ります。成功・失敗の応答メッセージは個別には返されません。
+コマンド送信には `SEND_COMMAND` が必要です。イベント受信も権限で絞られ、ブロックログは `VIEW_BLOCKEVENTS`、コンソール系ログは `VIEW_CONSOLE`、サーバー情報は `VIEW_SERVER_INFO` が必要です。
 
 ## 接続例
 

@@ -36,10 +36,10 @@ class bdsAPI {
         const jobId = this.JobManager.addJob("Restart");
 
         (async()=>{
-
+            let id
             const onStartBDS = ()=>{
                 this.BDSManager.off("started",onStartBDS)
-                clearTimeout(id)
+                if (id) clearTimeout(id);
                 this.JobManager.endJob(jobId,false,{},"Started BDS")
             }
             this.BDSManager.on("started",onStartBDS)
@@ -50,11 +50,10 @@ class bdsAPI {
                 return this.BDSManager.restart()
             }
 
-            const id = setTimeout(()=>{
+            id = setTimeout(()=>{
                 this.BDSManager.bds.off("close",onCloseBDS)
                 this.BDSManager.off("started",onStartBDS)
                 this.JobManager.endJob(jobId,true,{message:"Timeouted"},"timeouted.")
-                throw new Error("ServerRestart Timeout")
             },1000*60*3)
 
             const onCloseBDS = ()=>{

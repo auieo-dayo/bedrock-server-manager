@@ -595,20 +595,23 @@ class Backup {
     async unLockBackup(target) {
         const targetBackup = this.getBackupFromID(target)
         if (!targetBackup) throw new Error("TargetBackup is not found");
+        this.logger.db.prepare(`UPDATE backups SET islocked=0 WHERE id = ?`).run(targetBackup.id)
+
         const targets = await this.getRestoreApplyList(targetBackup.id)
-        let foundLockedFlag = false
-        let i = 0
+        /**@type {BackupContent[]} */
+        const lockedBackups = []
         for (const backup of targets.applyList.slice(0,-1)) {
-            if (foundLockedFlag) continue;
-            if (backup.islocked) {
-                foundLockedFlag = true
-                continue;
-            }
-            i++
+            if (backup.islocked) lockedBackups.push(backup) 
             this.logger.db.prepare(`UPDATE backups SET isprotected=0 WHERE id = ?`).run(backup.id)
         }
-        this.logger.db.prepare(`UPDATE backups SET islocked=0 WHERE id = ?`).run(targetBackup.id)
-        return {success:true,targets:targets.applyList.slice(0,i).map((v)=>v.id)}
+
+        let lockTargets = []
+        for (const backup of lockedBackups) {
+            const res = await this.lockBackup(backup.id)
+            lockTargets = res.targets
+        }
+
+        return {success:true,targets:targets.applyList.filter((v)=>!lockTargets.includes(v.id)).map((v)=>v.id)}
     }
 
     /**

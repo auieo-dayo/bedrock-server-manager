@@ -29,8 +29,7 @@ export const permission = [
 
     // サーバー操作系
     {name:"SEND_COMMAND",bit:32,description:"コマンドを実行"},
-    // {name:"RESTART_SERVER",bit:33,description:"サーバー再起動を実行"},
-    // ↑実装予定
+    {name:"RESTART_SERVER",bit:33,description:"サーバー再起動を実行"},
     {name:"FORCE_RESTART",bit:34,description:"サーバーを強制再起動"},
     {name:"UPDATE_SERVER",bit:35,description:"サーバーアップデートを実行"},
     {name:"DB_MAINTENANCE",bit:36,description:"DB関連の操作を実行"},

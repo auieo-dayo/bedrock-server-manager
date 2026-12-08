@@ -32,6 +32,43 @@ class bdsAPI {
         }
     }
 
+    Restart() {
+        const jobId = this.JobManager.addJob("Restart");
+
+        (async()=>{
+
+            const onStartBDS = ()=>{
+                this.BDSManager.off("started",onStartBDS)
+                clearTimeout(id)
+                this.JobManager.endJob(jobId,false,{},"Started BDS")
+            }
+            this.BDSManager.on("started",onStartBDS)
+
+
+            if (!this.BDSManager.started) {
+                this.JobManager.middleJob(jobId,false,"Restarting...")
+                return this.BDSManager.restart()
+            }
+
+            const id = setTimeout(()=>{
+                this.BDSManager.bds.off("close",onCloseBDS)
+                this.BDSManager.off("started",onStartBDS)
+                this.JobManager.endJob(jobId,true,{message:"Timeouted"},"timeouted.")
+                throw new Error("ServerRestart Timeout")
+            },1000*60*3)
+
+            const onCloseBDS = ()=>{
+                this.BDSManager.bds.off("close",onCloseBDS)
+                this.BDSManager.restart()
+                this.JobManager.middleJob(jobId,false,"Restarting...")
+            }
+            this.BDSManager.bds.on("close",onCloseBDS)
+
+            this.BDSManager.exit()
+        })()
+        return {jobId}
+    }
+
     async CheckUpdate() {
         const result = {updatable:false,version:this.BDSManager.BDSver,latestVersion:null}
         const latestVersionList = await this.fetchBDS.getLatestVersion()

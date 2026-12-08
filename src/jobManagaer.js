@@ -19,7 +19,7 @@ class jobManager {
     }
     
     /**
-     * @param {"ExportBackup"|"GetPlayerInfo"|"Backup"|"Restore"|"Update"} jobType 
+     * @param {"ExportBackup"|"GetPlayerInfo"|"Backup"|"Restore"|"Update"|"Restart"} jobType 
      */
     addJob(jobType) {
         const jobid = v7()

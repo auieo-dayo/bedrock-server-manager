@@ -1091,6 +1091,18 @@ debugRouter.post("/walcheckpoint",permissionManager.require("DB_MAINTENANCE"),(r
   }
 })
 
+// Restart
+debugRouter.post('/server/restart',permissionManager.require("RESTART_SERVER"),(req,res,next)=>{
+  try {
+    const {jobId} = BSMAPI.BDS.Restart()
+    res.type("application/json").status(202).send({jobId})
+  }catch(e) {
+    next(e)
+  }
+})
+
+
+
 // ServerForceRestat
 const forceRestartToken = new Map()
 debugRouter.post('/server/forcerestart',permissionManager.require("FORCE_RESTART"),(req,res,next)=>{
@@ -1349,7 +1361,7 @@ app.get("/api/jobs/list",permissionManager.require("VIEW_JOBS"),(req,res,next)=>
 })
 
 
-app.get("/api/jobs/info/:jobid",permissionManager.require("VIEW_JOBS"),(req,res,next)=>{
+app.get("/api/jobs/:jobid",permissionManager.require("VIEW_JOBS"),(req,res,next)=>{
   try {
     const jobid = req.params.jobid
     const job = JobManager.getJob(jobid)

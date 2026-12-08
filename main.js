@@ -456,8 +456,9 @@ app.post("/api/login",async(req,res,next)=>{
     if (!userInfo || !ok) {
       return res.status(401).send({message:"ユーザー名またはパスワードが間違っている可能性があります。"})
     }
-    const userAgent = req.headers["user-agent"]
-    const { token } = sessionManager.create(userInfo.id,userAgent?userAgent:"")
+    const userAgent = req.headers["user-agent"] || ""
+    const ipAddress = req.ip || ""
+    const { token } = sessionManager.create(userInfo.id,userAgent,ipAddress)
 
     res.cookie("session",token,{
       maxAge: sessionManager.expiresTime,
@@ -578,6 +579,30 @@ app.get('/api/getwstoken',(req,res,next)=>{
 })
 
 const apisRouter = express.Router();
+
+// 自分の情報
+apisRouter.get("/my",(req,res,next)=>{
+  try {
+    /**@type {ERequestUserContent} */
+    const user = req.user
+    const perm = permissionManager.toFlagNames(user.permissions)
+    res.send({...user,token:undefined,passwordhash:undefined,sessionhash:undefined,permissions:perm})
+  }catch(e) {next(e)}
+})
+
+// ログインデバイス
+apisRouter.get("/loggedindevices",(req,res,next)=>{
+  try {
+    /**@type {ERequestUserContent} */
+    const user = req.user;
+
+    const result = userManager.loggedinDeveices(user.id);
+    if (!result.success) return res.status(400).send(result);
+
+    res.send({...result,sessions:result.sessions.map((v)=>({createat:v.createat,expiresat:v.expiresat,useragent:v.useragent,ipaddress:v.ipaddress}))})
+
+  }catch(e){next(e)}
+})
 
 // ログ
 // ?only=BDS|chat|server|death|cmd|PlayerJoin|PlayerLeave

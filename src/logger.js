@@ -140,7 +140,8 @@ export class Logger {
             user_id TEXT NOT NULL,
             createat INTEGER NOT NULL,
             expiresat INTEGER NOT NULL,
-            useragent TEXT DEFAULT NULL
+            useragent TEXT DEFAULT NULL,
+            ipaddress TEXT NOT NULL
         )`)
         // ユーザーIDのセッション
         this.db.exec(`CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);`)

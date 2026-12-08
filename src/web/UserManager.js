@@ -4,8 +4,9 @@ const scrypt = promisify(crypto.scrypt);
 
 import { v4 } from "uuid";
 
-/**@import {Logger} "../logger.js" */
-/**@import {PermissionManager} "./permissionManager.js" */
+/**@import {Logger} from "../logger.js" */
+/**@import {PermissionManager} from "./permissionManager.js" */
+/**@import {SessionContent} from  "./SessionManager.js" */
 /**@typedef {{id:string,username:string,passwordhash:string,permissions:number,role:"owner"|"viewer",createat:number,lastloggedinat:number|null}} UserContent */
 
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
@@ -35,7 +36,6 @@ export class UserManager {
      * 
      * @param {string} password パスワード
      * @param {string} stored DBに保存されてる文字列 
-     * @returns 
      */
     async verifyPassword(password, stored) {
         try {
@@ -60,7 +60,6 @@ export class UserManager {
      * @param {string} userId 
      * @param {string} nowPass 
      * @param {string} newPass 
-     * @returns 
      */
     async changePassUser(userId,nowPass,newPass) {
         if (typeof userId !== "string" || typeof nowPass !== "string" || typeof newPass !== "string") throw new Error("changePassUser Validation Error");
@@ -80,7 +79,6 @@ export class UserManager {
      * 
      * @param {string} userId 
      * @param {string} newName 
-     * @returns 
      */
     async changeUserName(userId,newName) {
         if (typeof userId !== "string" || typeof newName !== "string") throw new Error("changeUserName Validation Error");
@@ -98,7 +96,6 @@ export class UserManager {
      * 
      * @param {string} userId 
      * @param {string[]} __permissions
-     * @returns 
      */
     changePerm(userId,__permissions) {
         if (typeof userId !== "string") throw new Error("changePerm Validation Error");
@@ -122,6 +119,10 @@ export class UserManager {
         return {success:true}
     }
 
+    /**
+     * 
+     * @param {string} userid 
+     */
     deleteUser(userid) {
         const user = this.fetchUserFromUserID(userid)
         if (!user) return {success:false,reason:"ユーザーが見つかりません。"}
@@ -129,6 +130,19 @@ export class UserManager {
         const SQL = "DELETE FROM users WHERE id = ?;"
         this.logManager.db.prepare(SQL).run(userid)
         return {success:true}
+    }
+
+    /**
+     * 
+     * @param {string} userId 
+     */
+    loggedinDeveices(userId) {
+        const user = this.fetchUserFromUserID(userId)
+        if (!user) return {success:false,reason:"ユーザーが見つかりません。"};
+        
+        /**@type {SessionContent[]} */
+        const sessions = this.logManager.db.prepare("SELECT * FROM sessions WHERE user_id = ? AND expiresat > ?;").all(userId,Date.now())
+        return {success:true,sessions}
     }
 
     /**

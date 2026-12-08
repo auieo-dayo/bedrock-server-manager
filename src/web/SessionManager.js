@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 
 /**@import {Logger} "../logger.js" */
-/**@typedef {{sessionhash:string,user_id:string,createat:number,expiresat:number,useragent:string}} SessionContent */
+/**@typedef {{sessionhash:string,user_id:string,createat:number,expiresat:number,useragent:string,ipaddress:string}} SessionContent */
 
 export class SessionManager {
     /**
@@ -17,14 +17,15 @@ export class SessionManager {
      * 
      * @param {string} userId これは内部用のやつ
      * @param {string} userAgent 
+     * @param {string} ipAddress 
      */
-    create(userId,userAgent) {
+    create(userId,userAgent,ipAddress) {
         if (typeof userId !== "string" || typeof userAgent !== "string") throw new Error("Create Session Validation Error");
         const token = crypto.randomBytes(32).toString("base64url")
         const sessionhash = crypto.createHash("sha256").update(token).digest("hex");
         
-        const SQL = "INSERT INTO sessions (sessionhash,user_id,createat,expiresat,useragent) VALUES (?,?,?,?,?)"
-        this.logManager.db.prepare(SQL).run(sessionhash,userId,Date.now(),Date.now()+this.expiresTime,userAgent)
+        const SQL = "INSERT INTO sessions (sessionhash,user_id,createat,expiresat,useragent,ipaddress) VALUES (?,?,?,?,?,?)"
+        this.logManager.db.prepare(SQL).run(sessionhash,userId,Date.now(),Date.now()+this.expiresTime,userAgent,ipAddress)
         return {token}
     }
 

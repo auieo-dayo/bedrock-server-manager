@@ -15,5 +15,5 @@ body {
 }
 .icon {
   width: 2em;
-  margin-bottom: -4px;
+  pointer-events: none;
 }

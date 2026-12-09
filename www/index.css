@@ -1,14 +1,26 @@
+body {
+  display: grid;
+  grid-template:
+    "header header" auto
+    "sidebar main" 1fr
+    / auto 1fr;
+  height: 100dvh;
+}
+
 h1 {
     margin: 0;
     width: max-content;
     font-size: 2em;
 }
 
+
 main {
-    display: flex;
+    grid-area: main;
+    overflow-y: auto;
 }
 
 #topBar {
+    grid-area: header;
     width: 100%;
     display: flex;
     background-color: #6464644b;
@@ -34,7 +46,8 @@ main {
     height: 80dvh;
     width: max-content;
     padding-top: 20vh;
-
+    grid-area: sidebar;
+    overflow-y: auto;
 }
 #leftBar nav {
     /* height: calc(100vh - 20vh - 20vh); */
@@ -70,6 +83,11 @@ main {
 }
 #leftBar nav ul li:active {
     background-color: #bd4a4a4d;
+}
+
+/* DISP */
+.disp {
+    
 }
 
 

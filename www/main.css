@@ -1,0 +1,19 @@
+@font-face {
+  font-family: "ZenKurenaido";
+  src: url("/ZenKurenaido-Regular.ttf") format("truetype");
+}
+:root {
+  --back-color: #f1f1f1;
+}
+
+
+* {
+    font-family: "ZenKurenaido", sans-serif;
+}
+body {
+    background-color: var(--back-color);
+}
+.icon {
+  width: 2em;
+  margin-bottom: -4px;
+}

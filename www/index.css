@@ -10,7 +10,10 @@ body {
 h1 {
     margin: 0;
     width: max-content;
-    font-size: 2em;
+    font-size: 1.6em;
+}
+h2 {
+    margin: 0;
 }
 
 
@@ -27,6 +30,9 @@ main {
     border-bottom: 2px solid #000;
     align-items: center;
     animation: topBarPop 1s ease-in forwards;
+    height: 4vh;
+    min-height: 45px;
+    max-height: 60px;
 }
 #topBar div {
     display: flex;
@@ -34,23 +40,27 @@ main {
     padding-right: 10px;
     margin-right: 10px;
 }
-#topBar .user {
+#topBar .right {
     padding-left: 10px;
     margin-left: auto;
     border-right: none;
     border-left: 2px solid #000;
 }
+#topBar .right .user {
+    border-right: none;
+    padding: 0;
+}
 
 /* leftBar */
 #leftBar {
-    height: 80dvh;
+    height: 100dvh;
     width: max-content;
-    padding-top: 20vh;
     grid-area: sidebar;
     overflow-y: auto;
 }
 #leftBar nav {
     /* height: calc(100vh - 20vh - 20vh); */
+    margin-top: 30vh;
     height: max-content;
     margin-bottom: 20vh;
     border: 2px solid #000;
@@ -87,9 +97,165 @@ main {
 
 /* DISP */
 .disp {
-    
+    margin-top: 5vh;
+    margin-left: 3vw;
+    animation: contentPop 500ms ease-in forwards;
+    display: flex;
+    gap: 3vw;
+    justify-content: center;
+    flex-wrap: wrap;
+    /* display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr;
+    place-items: center; */
+}
+.title {
+    font-weight: bold;
+    font-size: 1.6em;
+    width: max-content;
+    margin: 0;
+    padding: 0;
+    margin-right: 1.5vw;
+    position: relative;
+    top: -0.7em;
+    left: 0.5em;
+    background: var(--back-color);
+    /* padding: 0 0.5em; */
+    transition: 200ms;
+}
+.title:hover {
+    transform: scale(1.2) translateY(-0.25em);
+}
+.dash-content {
+    width: max-content;
+    height: max-content;
+    border: 2px solid #000;
+    border-radius: 5px;
+    padding-left: 10px;
+    padding-right: 10px;
+    max-width: 1fr;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
 }
 
+
+/* Version */
+#BDS-Version , #BSM-Version {
+    margin-left: 10px;
+}
+
+/* Chart */
+
+#dashboard .chart {
+    width: 22vw;
+}
+
+/* Online PLayers */
+#dash-PlayerList {
+    list-style-type: none;
+    padding: 0;
+    margin: 0;
+    margin-bottom: 30px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+}
+#dash-PlayerList li {
+    font-weight: bold;
+    margin: 0;
+    padding: 0px;
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 1.15em;
+    border-bottom: 2px dashed #00000013;
+    width: max-content;
+    margin: auto;
+}
+
+/* Jobs */
+#dash-Jobs {
+    font-size: 1.1em;
+    font-weight: bold;
+    list-style-type:square;
+    margin: 0;
+    margin-bottom: 30px;
+    height: 10vh;
+    overflow-y: auto;
+}
+#dash-Jobs li {
+    width: max-content;
+    animation: DashJobsPop 500ms ease-in forwards;
+}
+
+#dash-console {
+    width: 70%;
+    height: 25vh;
+}
+#dash-console ul {
+    list-style-type: none;
+    height: 80%;
+    overflow-y: auto;
+    margin: 0;
+    scrollbar-color: #696969 #00000000;
+}
+#dash-console ul li {
+    font-weight: bold;
+    font-size: 1.2em;
+} 
+
+
+#console .console-log {
+    background-color: #00000013;
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 6px;
+    border: 1px solid #000;
+    height: 80vh;
+    width: 80vw;
+    border-end-start-radius: 0px;
+    border-end-end-radius: 0px;
+    border-bottom: none;
+}
+#console .console-log p {
+    font-size: 1.15em;
+    font-weight: bold;
+}
+#console .console-cont {
+    display: flex;
+}
+#console input {
+    font-size: 1.15em;
+    font-weight: bold;
+    width: calc(80vw + 20px + 20px + 2px - 5vw);
+    height: 5vh;
+    box-sizing: border-box;
+    border: 1px solid #000;
+    padding: 0;
+    border-end-start-radius: 6px;
+}
+#console button {
+    display: block;
+    width: 5vw;
+    border-radius: none;
+    border: 0;
+    border-end-end-radius: 6px;
+    padding: 0;
+    border: 1px solid #000;
+    border-left: 0;
+    transition: 200ms;
+    font-weight: bold;
+}
+#console button:hover {
+    background-color: #6464641c;
+}
+#console button:active {
+    background-color: #bd4a4a4d;
+}
+#console .console-log p[data-console-type='BDS'] {color: #000000;}
+#console .console-log p[data-console-type='server'] {color: #4d8da7;}
+#console .console-log p[data-console-type='cmd'] {color: #d19618;}
+#console .console-log p[data-console-type='PlayerJoin'] {color: #4da53b;}
+#console .console-log p[data-console-type='PlayerLeave'] {color: #f06666;}
+#console .console-log p[data-console-type='death'] {color: #8b4e97;}
+#console .console-log p[data-console-type='chat'] {color: #979028;}
 
 /* Anim */
 @keyframes topBarPop {
@@ -110,6 +276,34 @@ main {
     0% {
         transform: translateX(-50vw);
         opacity: 0.1;
+    }
+    90% {
+        opacity: 0.5;
+    }
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes contentPop {
+    0% {
+        transform: translateY(-10%);
+        opacity: 0;
+    }
+    90% {
+        opacity: 0.5;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes DashJobsPop {
+    0% {
+        transform: translateX(-10%);
+        opacity: 0;
     }
     90% {
         opacity: 0.5;

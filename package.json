@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "chart.js": "^4.6.3",
     "eslint": "^10.16.0",
     "globals": "^17.15.0"
   }

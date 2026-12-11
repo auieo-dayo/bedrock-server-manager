@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="./index.js"></script>
+  <script src="./chart.umd.min.js"></script>
   <link rel="stylesheet" href="./normalize.css">
   <link rel="stylesheet" href="./main.css">
   <link rel="stylesheet" href="./index.css">
@@ -36,9 +36,22 @@
       <h1>80%</h1>
     </div>
 
-    <div class="user">
-      <img src="/assets/icons/user-circle.svg" alt="UserIcon" class="icon">
-      <h1>auieodayo</h1>
+    <div>
+      <img src="/assets/icons/user.svg" alt="Player" class="icon">
+      <h1><span>100</span> / <span>1500</span></h1>
+    </div>
+
+
+    <div class="right">
+      <div class="nowPage">
+        <img src="/assets/icons/dashboard.svg" alt="Player" class="icon">
+        <h1>Dashboard</h1>
+      </div>
+
+      <div class="user">
+        <img src="/assets/icons/user-circle.svg" alt="UserIcon" class="icon">
+        <h1>auieodayo</h1>
+      </div>
     </div>
 
   </div>
@@ -49,47 +62,47 @@
 
   <div id="leftBar">
     <nav><ul>
-      <li>
+      <li data-type="dashboard">
         <img src="/assets/icons/dashboard.svg" alt="Dashboard" class="icon">
         <h1>Dashboard</h1>
       </li>
 
-      <li>
+      <li data-type="console">
         <img src="/assets/icons/terminal-2.svg" alt="Console" class="icon">
         <h1>Console</h1>
       </li>
 
-      <li>
+      <li data-type="player">
         <img src="/assets/icons/user.svg" alt="Player" class="icon">
         <h1>Player</h1>
       </li>
 
-      <li>
-        <img src="/assets/icons/restore.svg" alt="Player" class="icon">
+      <li data-type="backup">
+        <img src="/assets/icons/restore.svg" alt="Backup" class="icon">
         <h1>Backup</h1>
       </li>
 
-      <li>
-        <img src="/assets/icons/cube.svg" alt="Player" class="icon">
+      <li data-type="blockevents">
+        <img src="/assets/icons/cube.svg" alt="Block" class="icon">
         <h1>BlockEvents</h1>
       </li>
 
-      <li>
-        <img src="/assets/icons/briefcase-2.svg" alt="Player" class="icon">
+      <li data-type="jobs">
+        <img src="/assets/icons/briefcase-2.svg" alt="Job" class="icon">
         <h1>Job</h1>
       </li>
 
-      <li>
+      <li data-type="user">
         <img src="/assets/icons/users.svg" alt="Player" class="icon">
         <h1>Users</h1>
       </li>
 
-      <li>
-        <img src="/assets/icons/bug.svg" alt="Player" class="icon">
+      <li data-type="debug">
+        <img src="/assets/icons/bug.svg" alt="Bug" class="icon">
         <h1>Debug</h1>
       </li>
 
-      <li style="border-bottom: none;">
+      <li style="border-bottom: none;" data-type="settings">
         <img src="/assets/icons/settings.svg" alt="Player" class="icon">
         <h1>Settings</h1>
       </li>
@@ -99,12 +112,125 @@
 
   <main>
 
-      <!-- 画面 -->
-      <!-- Console -->
-     <div id="console-disp" class="disp">
-     </div>
+    <!-- 画面 -->
+    <!-- Dashboard -->
+    <div id="dashboard" class="disp">
+
+      <div class="dash-content">
+        <div class="title">Versions</div>
+        <h2 style="border-bottom: 2px dashed #0000005b;padding-bottom: 5px;">BDS:<span id="BDS-Version">1.26.23.1</span><span id="BDS-Updatable">(Updatable)</span></h2>
+        <h2 style="margin-bottom: 5px;">BSM:<span id="BSM-Version">9.0.0</span></h2>
+      </div>
+
+      <div class="dash-content">
+        <div class="title">Latest Backup</div>
+        <h2 style="text-align: center;border-bottom: 2px dashed #0000005b;padding-bottom: 5px;">Full Backup</h2>
+        <h2 style="margin-bottom: 5px;">2026/12/11 21:48:10</h2>
+      </div>
+
+      <div class="dash-content">
+        <div class="title">Online Players</div>
+        <ul id="dash-PlayerList">
+          <li>auieo1234</li>
+          <li>auieo1234</li>
+          <li>auieo1234</li>
+          <li>auieo1234</li>
+          <li>auieo1234</li>
+          <li>auieo1234</li>
+          <li>auieo1234</li>
+        </ul>
+      </div>
+
+      <div class="dash-content">
+        <div class="title">Jobs</div>
+        <ul id="dash-Jobs">
+          <li>Restore - Middle (FullBackuping... ) (12/16 12:40)</li>
+          <li>Backup - Ended (12/16 12:30)</li>
+          <li>Backup - Failed (HogeHoge) (12/16 12:20)</li>
+        </ul>
+      </div>
+
+
+
+      <div class="dash-content chart">
+        <div class="title"><span style="background: linear-gradient(transparent 70%, #4bc0c0 80%);">CPU</span> <span style="background: linear-gradient(transparent 70%, #d6ce57 80%);">Memory</span> Usage</div>
+        <canvas id="dash-CPU-MEM-Usage"></canvas>
+      </div>
+
+      <div class="dash-content chart">
+        <div class="title">TickPerSecond</div>
+        <canvas id="dash-TPS"></canvas>
+      </div>
+
+      <div class="dash-content chart">
+        <div class="title">MilliSeconds Per Tick</div>
+        <canvas id="dash-MSPT"></canvas>
+      </div>
+
+      <div class="dash-content" id="dash-console">
+        <div class="title">Console View</div>
+        <ul>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+          <li>test</li>
+        </ul>
+      </div>
+
+    </div>
+
+    <!-- Console -->
+    <div id="console" class="disp" style="display: none;">
+      <div>
+        <div class="console-log">
+          <p data-console-type="server">BSW by auieo-dayo | Ver:9.0.0</p>
+          <p data-console-type="BDS">[2026-12-08 19:35:45:464 INFO] Content logging to console is enabled.</p>
+          <p data-console-type="BDS">[2026-12-08 19:35:45:462 INFO] Difficulty: 2 NORMAL</p>
+          <p data-console-type="BDS">[2026-12-08 19:35:45:459 INFO] Profiler config ('bootstrap.json') load result: success=1, errorMessage=(null)</p>
+          <p data-console-type="cmd">say hello</p>
+          <p data-console-type="PlayerJoin">auieo1234</p>
+          <p data-console-type="chat">auieo1234:hello</p>
+          <p data-console-type="death">auieo1234 hogehoge piyo</p>
+          <p data-console-type="PlayerLeave">auieo1234</p>
+        </div>
+        <div class="console-cont">
+          <input type="text">
+          <button>Send</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="player" class="disp" style="display: none;"></div>
+    <div id="backup" class="disp" style="display: none;"></div>
+    <div id="blockevents" class="disp" style="display: none;"></div>
+    <div id="jobs" class="disp" style="display: none;"></div>
+    <div id="user" class="disp" style="display: none;"></div>
+    <div id="debug" class="disp" style="display: none;"></div>
+    <div id="settings" class="disp" style="display: none;"></div>
 
   </main>
-
 </body>
+<script src="./index.js"></script>
 </html>

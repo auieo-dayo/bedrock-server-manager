@@ -815,8 +815,11 @@ const backupRouter = express.Router()
 backupRouter.post('/',permissionManager.require("CREATE_BACKUP"),(req,res,next)=>{
   try {
     let isFull = req.body.fullbackup
+    /**@type {ERequestUserContent} */
+    const user = req.user
+    let reason = req.body.reason || "FromWebAPI";
     if (typeof isFull !== "boolean") isFull = false;
-    const {jobID} = BSMAPI.backup.backup(isFull,false,"FromWebAPI",{source:"Node.js",name:"WebAPI"},["FromWeb"])
+    const {jobID} = BSMAPI.backup.backup(isFull,false,reason,{source:"WebAPI",name:`${user.id}`},["FromWeb"])
     res.type("application/json").status(202).send({jobID})
   }catch(e) {
     next(e)

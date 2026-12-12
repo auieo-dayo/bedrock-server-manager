@@ -109,7 +109,7 @@ JSONを送る `POST` リクエストには `Content-Type: application/json` を�
 | --- | --- |
 | `page` | ページ番号（1始まり、300件/ページ） |
 | `only` | イベント種別を1つ指定: `BDS`, `chat`, `server`, `death`, `cmd`, `PlayerJoin`, `PlayerLeave` |
-| `ignone` | 除外するイベント種別を1つ指定します。パラメータ名はこの綴りです。 |
+| `ignone` | 除外するイベント種別を指定します。複数指定可。パラメータ名はこの綴りです。 |
 | `order` | `ASC` または `DESC`（既定値）。 |
 | `findtype`, `findvalue` | `findtype` は `player`, `id`, `message` のいずれか。`findvalue` を部分一致検索します。 |
 
@@ -169,7 +169,8 @@ BAN一覧を返します。
 {"fullbackup":true}
 ```
 
-`fullbackup` が `true` ならフルバックアップ、それ以外は差分バックアップです。処理開始時に `202 Accepted` と `{"jobID":"..."}` を返します。
+`fullbackup` が `true` ならフルバックアップ、それ以外は差分バックアップです。また、`reason`で理由を追加することもできます。
+処理開始時に `202 Accepted` と `{"jobID":"..."}` を返します。
 
 ### `POST /api/backup/restore`
 
@@ -286,7 +287,7 @@ BAN一覧を返します。
 | --- | --- |
 | `page` | ページ番号（1始まり、300件/ページ、既定値1） |
 | `only` | 状態: `Running`, `Ended`, `Failed`, `Interrupted` |
-| `ignone` | 除外する状態を1つ指定（パラメータ名はこの綴り） |
+| `ignone` | 除外する状態を指定します。複数指定可。パラメータ名はこの綴りです。 |
 | `order` | `ASC` または `DESC`（既定値）。 |
 | `sort` | `createat` または `lastupdateat`（既定値 `createat`）。 |
 | `findtype`, `findvalue` | `findtype` は `id` または `type`。`findvalue` を部分一致検索します。 |

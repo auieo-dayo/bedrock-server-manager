@@ -201,6 +201,7 @@ main {
     font-size: 1.2em;
 } 
 
+/* ConsoleTab */
 
 #console .console-log {
     background-color: #00000013;
@@ -256,6 +257,102 @@ main {
 #console .console-log p[data-console-type='PlayerLeave'] {color: #f06666;}
 #console .console-log p[data-console-type='death'] {color: #8b4e97;}
 #console .console-log p[data-console-type='chat'] {color: #979028;}
+
+/* PlayerTab */
+#player .player-playerlist {
+    padding: 0;
+    width: 30vw;
+    border: 2px solid #000;
+    border-radius: 7px;
+    height:80vh;
+}
+
+#player .player-controller {
+    border-bottom: 2px solid #000;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+#player .player-controller button {
+    display: block;
+    width: max-content;
+    margin: auto;
+    font-weight: bold;
+    margin-top: 3px;
+    margin-bottom: 3px;
+    border: 1px solid #000;
+    border-radius: 4px;
+}
+
+#player .player-controller button:enabled:hover {
+    background-color: #6464641c;
+}
+#player .player-controller button:enabled:active {
+    background-color: #94dad64d;
+}
+
+#player .player-playerlist ul {
+    list-style-type: none;
+}
+
+#player .player-playerlist li {
+    width: 100%;
+    border-bottom: 2px solid #000;
+    display: flex;
+    border-radius: 3px;
+}
+#player .player-playerlist li p {
+    font-size: 1.2em;
+    font-weight: bold;
+    padding: 0;
+    margin: 0;
+    padding-right: 10px;
+    padding-left: 10px;
+    border-right: 1px solid #000;
+}
+#player .player-playerlist li:hover {
+    background-color: #ff898913;
+}
+#player .player-playerlist li:active {
+    background-color: #ff89898e;
+}
+
+#player .player-playerinfo {
+    width: 30vw;
+    border: 2px solid #000;
+    border-radius: 7px;
+}
+#player .player-playerinfo h2 {
+    text-align: center;
+    width: 100%;
+    border-top: 2px solid #000;
+    border-radius: 4px;
+}
+#player .player-playerinfo .playername {
+    width: 100%;
+    text-align: center;
+    font-size: 2em;
+    padding-bottom: 9px;
+    background-color: #00000013;
+}
+#player .player-playerinfo .buttons {
+    background-color: #00000013;
+    text-align: center;
+}
+#player .player-playerinfo .deathlog {
+    list-style-type: square;
+}
+#player .player-playerinfo .deathlog li {
+    margin-bottom: 10px;
+}
+#player .player-playerinfo .deathlog li h3 ,#player .player-playerinfo .deathlog li p {
+    margin: 0;
+}
+#player .player-playerinfo .deathlog li p {
+    font-weight: bold;
+}
+
+
+
 
 /* Anim */
 @keyframes topBarPop {

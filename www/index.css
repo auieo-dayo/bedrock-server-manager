@@ -501,6 +501,54 @@ main {
 #backup .backup-jobs ul .failed {
     background-color: #a542425d;
 }
+/* Blockevents Tab */
+#blockevents {
+    width: 90%;
+    height: 90%;
+    border: 2px solid #000;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
+    border-radius: 4px;
+}
+#blockevents .blockevents-list {
+    width: 100%;
+    height: 100%;
+}
+#blockevents .blockevents-list .filters {
+    border-bottom: 2px solid #000;
+    padding-bottom: 20px;
+}
+#blockevents .blockevents-list .filters div {
+    width: max-content;
+    margin: auto;
+    border-top: 2px solid #000;
+    padding-bottom: 10px;
+}
+#blockevents .blockevents-list .filters h2 {
+    width: max-content;
+    margin: auto;
+    margin-bottom: 3px;
+}
+#blockevents .blockevents-list .filters ul {
+    list-style-type: none;
+    display: flex;
+    gap: 5px;
+    width: 10%;
+}
+#blockevents .blockevents-list .filters ul li {
+    border: 2px solid #000;
+    padding-left: 10px;
+    padding-right: 10px;
+    border-radius: 4px;
+}
+#blockevents .blockevents-list ul {
+    list-style-type: none;
+    margin: 0;
+    padding: 0;
+}
+#blockevents .blockevents-list ul li {
+    border-bottom: 2px solid #000;
+}
+
 
 
 

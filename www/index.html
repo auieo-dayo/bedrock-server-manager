@@ -226,9 +226,10 @@
     <div id="player" class="disp" style="display: none;">
 
       <div class="player-playerlist">
+        <div class="title">PlayerList</div>
         <div class="player-controller">
-          <button disabled>Online</button>
-          <button>Banned</button>
+          <button class="btn" disabled>Online</button>
+          <button class="btn">Banned</button>
         </div>
 
 
@@ -243,6 +244,7 @@
 
       
       <div class="player-playerinfo">
+        <div class="title">PlayerInfo</div>
         <h1 class="playername">auieo1234</h1>        
         <div class="buttons">
           <button>Kick</button>
@@ -253,7 +255,7 @@
         <!-- <h2>BAN Info</h2>
         <h3>NotBanned</h3>
         <h3>Reason: Hoge</h3>
-        <h3>Author: PiyoHuga From Disocrd</h3>
+        <h3>Author: FugaPiyo From Disocrd</h3>
         <h3>BannedTime: 2026/12/12 02:44:00</h3>
         <h3>ExpiredTime: 2026/12/13 00:00:00</h3> -->
 
@@ -287,7 +289,111 @@
 
     </div>
 
-    <div id="backup" class="disp" style="display: none;"></div>
+    <div id="backup" class="disp" style="display: none;">
+      
+      <div class="backup-left">
+        <div class="title">BackupList</div>
+        <div class="backup-selector">
+          <button class="btn" disabled>All</button>
+          <button class="btn">Full</button>
+          <button class="btn">Locked</button>
+          <button class="btn">Deleted</button>
+        </div>
+        <ul class="backup-list">
+          <li>
+            <img src="./assets/icons/folder.svg" alt="Backup" class="icon">
+            <h3><span data-backup-type="diff">DiffBackup</span></h3>
+            <h3>2026/12/12<br>10:33:30</h3>
+            <h4>01a267e2-9fd4-7ba8-a3af-ad458f6d4dd7</h4>
+          </li>
+
+          <li>
+            <img src="./assets/icons/folder.svg" alt="Backup" class="icon">
+            <h3><span data-backup-type="full">FullBackup</span></h3>
+            <h3>2026/12/12<br>10:33:30</h3>
+            <h4>01a267e2-9fd4-7ba8-a3af-ad458f6d4dd7</h4>
+          </li>
+
+          <li class="lock">
+            <img src="./assets/icons/folder-lock.svg" alt="Backup" class="icon">
+            <h3><span data-backup-type="diff">DiffBackup</span><br>(Locked)</h3>
+            <h3>2026/12/12<br>10:33:30</h3>
+            <h4>01a267e2-9fd4-7ba8-a3af-ad458f6d4dd7</h4>
+          </li>
+
+          <li class="lock">
+            <img src="./assets/icons/lock-cancel.svg" alt="Backup" class="icon">
+            <h3><span data-backup-type="full">FullBackup</span><br>(Protected)</h3>
+
+            <h3>2026/12/12<br>10:33:30</h3>
+            <h4>01a267e2-9fd4-7ba8-a3af-ad458f6d4dd7</h4>
+          </li>
+        </ul>
+
+      </div>
+
+      <div class="backup-backupinfo">
+        <div class="title">BackupInfo</div>
+        <div class="top">
+          <h1 class="backup-info-name">2026/12/12 10:33:30 (<span data-backup-type="diff">Diff</span>)</h1>
+          <p class="backup-info-id">01a267e2-9fd4-7ba8-a3af-ad458f6d4dd7</p>
+          <h2 class="backup-info-state" data-backup-type="locked">Locked</h2>
+          <div class="buttons">
+            <button disabled>Lock</button>
+            <button>Unlock</button>
+            <button>Export</button>
+            <button>Restore</button>
+          </div>
+        </div>
+
+        <div class="info">
+          <h2 class="tags">Tags: <span>hoge</span>,<span>fuga</span>,<span>piyo</span></h2>
+          <h2>Reason: InitServer</h2>
+          <h2>Author: null</h2>
+        </div>
+
+        <div class="backup-count">
+          <h1>Backup Count</h1>
+          <h3>Today: 10</h3>
+          <h3>Total: 200</h3>
+        </div>
+
+        <div class="backup-action">
+          <h1 style="margin: auto;padding-bottom: 20px;">BackupAction</h1>
+          <div class="diffFullSel">
+            <button class="btn" disabled>Diff</button>
+            <button class="btn">Full</button>
+          </div>
+          
+          <input type="text" placeholder="Backup Reason">
+          <button class="btn">Backup</button>
+        </div>
+        
+      </div>
+
+      <div class="backup-jobs">
+        <div class="title">BackupJobs</div>
+        <ul>
+
+          <li>
+            <h1>Restore - 2026/12/12 14:06:10</h1>
+            <h3>LastUpdate: 2026/12/12 14:40:20</h3>
+            <h3>Status: FullBackuping...</h3>
+            <p>01a268ac-c0ef-79d8-8327-1ff2d04ef1e2</p>
+          </li>
+
+          <li class="failed">
+            <h1>Backup - 2026/12/12 14:06:10</h1>
+            <h3>LastUpdate: 2026/12/12 14:40:20</h3>
+            <h3>Status: Error Backup</h3>
+            <p>01a268ac-c0ef-79d8-8327-1ff2d04ef1e2</p>
+          </li>
+
+        
+        </ul>
+      </div>
+
+    </div>
     <div id="blockevents" class="disp" style="display: none;"></div>
     <div id="jobs" class="disp" style="display: none;"></div>
     <div id="user" class="disp" style="display: none;"></div>

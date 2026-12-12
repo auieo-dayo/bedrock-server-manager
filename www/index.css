@@ -12,7 +12,7 @@ h1 {
     width: max-content;
     font-size: 1.6em;
 }
-h2 {
+h2,h4,p {
     margin: 0;
 }
 
@@ -53,7 +53,6 @@ main {
 
 /* leftBar */
 #leftBar {
-    height: 100dvh;
     width: max-content;
     grid-area: sidebar;
     overflow-y: auto;
@@ -214,12 +213,14 @@ main {
     border-end-start-radius: 0px;
     border-end-end-radius: 0px;
     border-bottom: none;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
 }
 #console .console-log p {
     font-size: 1.15em;
     font-weight: bold;
 }
 #console .console-cont {
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
     display: flex;
 }
 #console input {
@@ -265,6 +266,7 @@ main {
     border: 2px solid #000;
     border-radius: 7px;
     height:80vh;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
 }
 
 #player .player-controller {
@@ -279,15 +281,7 @@ main {
     font-weight: bold;
     margin-top: 3px;
     margin-bottom: 3px;
-    border: 1px solid #000;
-    border-radius: 4px;
-}
 
-#player .player-controller button:enabled:hover {
-    background-color: #6464641c;
-}
-#player .player-controller button:enabled:active {
-    background-color: #94dad64d;
 }
 
 #player .player-playerlist ul {
@@ -319,6 +313,7 @@ main {
 #player .player-playerinfo {
     width: 30vw;
     border: 2px solid #000;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
     border-radius: 7px;
 }
 #player .player-playerinfo h2 {
@@ -332,10 +327,8 @@ main {
     text-align: center;
     font-size: 2em;
     padding-bottom: 9px;
-    background-color: #00000013;
 }
 #player .player-playerinfo .buttons {
-    background-color: #00000013;
     text-align: center;
 }
 #player .player-playerinfo .deathlog {
@@ -351,6 +344,163 @@ main {
     font-weight: bold;
 }
 
+/* BackupTab */
+#backup .backup-left {
+    width: 30vw;
+    height:80vh;
+    border: 2px solid #000;
+    border-radius: 7px;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
+}
+
+#backup .backup-selector {
+    text-align: center;
+    border-bottom: 2px solid #000;
+    padding-bottom: 10px;
+    padding-top: 10px;
+}
+
+#backup .backup-list {
+    padding: 0;
+    border-radius: 7px;
+    list-style-type: none;
+    width: 100%;
+}
+
+#backup .backup-list li {
+    display: flex;
+    align-items: center;
+    border-bottom: 2px solid #000;
+    border-radius: 4px;
+}
+#backup .backup-list li:hover {
+    background-color: #ff898913;
+}
+#backup .backup-list li:active {
+    background-color: #ff89898e;
+}
+#backup .backup-list li h3 {
+    margin-right: 20px;
+    text-align: center;
+}
+#backup span[data-backup-type='full'] {
+    background: linear-gradient(transparent 70%, #ff8a67 80%);
+}
+#backup span[data-backup-type='diff'] {
+    background: linear-gradient(transparent 70%, #69b7ff 80%);
+}
+#backup .backup-list li h4 {
+    margin: auto;
+    width: max-content;
+}
+#backup .backup-list .lock {
+    background-color: #55555531;
+}
+#backup .backup-list .lock:hover {
+    background-color: #00000036;
+}
+#backup .backup-list .lock:active {
+    background-color: #0000005e;
+}
+
+#backup .backup-backupinfo {
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
+    border: 2px solid #000;
+    border-radius: 4px;
+    width: 30vw;
+}
+#backup .backup-backupinfo .top {
+    border-bottom: 2px solid #000;
+    padding-bottom: 10px;
+}
+#backup .backup-backupinfo .top h1,#backup .backup-backupinfo .top p,#backup .backup-backupinfo .top h2 {
+    width: max-content;
+    margin: auto;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+#backup .backup-backupinfo .backup-info-name {
+    padding-bottom: 4px;
+}
+#backup .backup-backupinfo .top h2[data-backup-type='locked'] {
+    background: linear-gradient(transparent 70%, #c2ba72 80%);
+}
+#backup .backup-backupinfo .top h2[data-backup-type='deleted'] {
+    background: linear-gradient(transparent 70%, #bb72c2 80%);
+}
+#backup .backup-backupinfo .top .buttons {
+    margin-top: 10px;
+    text-align: center;
+}
+#backup .backup-backupinfo .info {
+    width: 100%;
+    text-align: center;
+    padding-top: 1vh;
+    padding-bottom: 5vh;
+}
+#backup .backup-backupinfo .tags span {
+    margin-left: 10px;
+    margin-right: 10px;
+    background: linear-gradient(transparent 70%, #82ddc2 80%);
+}
+#backup .backup-backupinfo .backup-count {
+    border-top: 2px solid #000;
+    padding-bottom: 5vh;
+}
+#backup .backup-backupinfo .backup-count h1 {
+    padding-bottom: 2vh;
+}
+#backup .backup-backupinfo .backup-count h1,#backup .backup-backupinfo .backup-count h3 {
+    width: max-content;
+    margin: auto;
+}
+#backup .backup-backupinfo .backup-action {
+    padding-top: 4vh;
+    border-top: 2px solid #000;
+    text-align: center;
+}
+#backup .backup-backupinfo .backup-action input {
+    width: 40%;
+    height: 60%;
+}
+#backup .backup-backupinfo .diffFullSel {
+    text-align: center;
+    width: 100%;
+}
+#backup .backup-backupinfo .diffFullSel button {
+    width: 34%;
+    margin-bottom: 20px;
+    margin-left: 10px;
+    border: 1px solid #000;
+    border-radius: 4px;
+}
+
+#backup .backup-jobs {
+    border: 2px solid #000;
+    border-radius: 4px;
+    width: 20vw;
+    height: 80vh;
+}
+#backup .backup-jobs ul {
+    padding: 0;
+    list-style-type: none;
+}
+#backup .backup-jobs ul li {
+    border-bottom: 2px solid #000;
+    border-end-end-radius: 4px;
+    border-end-start-radius: 4px;
+    padding-bottom: 10px;
+}
+#backup .backup-jobs ul li h3,#backup .backup-jobs ul li h1,#backup .backup-jobs ul li p {
+    width: max-content;
+    margin: auto;
+}
+#backup .backup-jobs ul li p {
+    margin-top: 10px;
+}
+#backup .backup-jobs ul .failed {
+    background-color: #a542425d;
+}
 
 
 

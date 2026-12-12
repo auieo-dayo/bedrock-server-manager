@@ -17,3 +17,22 @@ body {
   width: 2em;
   pointer-events: none;
 }
+
+.btn {
+    border: 2px solid #000;
+    padding: 0;
+    padding-left: 30px;
+    padding-right: 30px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    margin-left: 10px;
+    background-color: #00000004;
+    transition: 200ms;
+    border-radius: 4px;
+}
+.btn:enabled:active {
+    background-color: #00000013;
+}
+.btn:enabled:active {
+    box-shadow: 2px 2px 10px 0px inset rgba(0, 0, 0, 0.432);
+}

@@ -505,50 +505,94 @@ main {
 #blockevents {
     width: 90%;
     height: 90%;
-    border: 2px solid #000;
+}
+
+
+#blockevents .blockevents-left {
+    width: 25%;
+    height: 100%; 
+    border-radius: 4px;
     box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
-    border-radius: 4px;
-}
-#blockevents .blockevents-list {
-    width: 100%;
-    height: 100%;
-}
-#blockevents .blockevents-list .filters {
-    border-bottom: 2px solid #000;
-    padding-bottom: 20px;
-}
-#blockevents .blockevents-list .filters div {
-    width: max-content;
-    margin: auto;
-    border-top: 2px solid #000;
-    padding-bottom: 10px;
-}
-#blockevents .blockevents-list .filters h2 {
-    width: max-content;
-    margin: auto;
-    margin-bottom: 3px;
-}
-#blockevents .blockevents-list .filters ul {
-    list-style-type: none;
-    display: flex;
-    gap: 5px;
-    width: 10%;
-}
-#blockevents .blockevents-list .filters ul li {
     border: 2px solid #000;
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-bottom: 16px;
+    box-sizing: border-box;
+}
+#blockevents .blockevents-left .title {
+    padding: 6px 10px;
+    font-weight: bold;
+}
+#blockevents .blockevents-left .filter {
+    width: 100%;
+    text-align: center;
+    margin-bottom: 10%;
+}
+#blockevents .blockevents-left .filter:last-child {
+    margin-bottom: 0;
+}
+#blockevents .blockevents-left .filter h2 {
+    text-align: center;
+    margin: 0 0 8px 0;
+    padding-top: 8px;
+    border-top: 2px solid #000;
     border-radius: 4px;
+}
+#blockevents .blockevents-left .typeid h2 {
+    border-top: 0;
+    padding-top: 4px;
+}
+#blockevents .blockevents-left .typeid input,#blockevents .blockevents-left .dimension input {
+    display: block;
+    width: 90%;
+    margin: 0 auto 8px auto;
+    box-sizing: border-box;
+    border: 1px solid #000;
+    padding: 4px 6px;
+    border-radius: 4px;
+}
+#blockevents .blockevents-left .location .inputs {
+    display: flex;
+}
+#blockevents .blockevents-left .location .inputs input {
+    display: block;
+    width: 30%;
+    margin: 0 auto 8px auto;
+    box-sizing: border-box;
+    border: 1px solid #000;
+    padding: 4px 6px;
+    border-radius: 4px;
+}
+
+
+#blockevents .blockevents-list {
+    width: 65%;
+    height: 100%;
+    border-radius: 4px;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
+    border: 2px solid #000;
 }
 #blockevents .blockevents-list ul {
     list-style-type: none;
-    margin: 0;
     padding: 0;
 }
 #blockevents .blockevents-list ul li {
     border-bottom: 2px solid #000;
+    width: 100%;
+    padding-bottom: 2px;
+    animation: BlockEventsPop 0.5s ease-in forwards;
 }
-
+#blockevents .blockevents-list ul li p,#blockevents .blockevents-list ul li h1 {
+    width: max-content;
+    margin: auto;
+}
+#blockevents .blockevents-list ul li span[data-blockevents-type='Place']{
+    background: linear-gradient(transparent 70%, #69d0ff 80%);
+}
+#blockevents .blockevents-list ul li span[data-blockevents-type='Break']{
+    background: linear-gradient(transparent 70%, #ff6969 80%);
+}
+#blockevents .blockevents-list ul li span[data-blockevents-type='Explode']{
+    background: linear-gradient(transparent 70%, #ffdc69 80%);
+}
 
 
 
@@ -598,6 +642,20 @@ main {
 @keyframes DashJobsPop {
     0% {
         transform: translateX(-10%);
+        opacity: 0;
+    }
+    90% {
+        opacity: 0.5;
+    }
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes BlockEventsPop {
+    0% {
+        transform: translateX(20vw);
         opacity: 0;
     }
     90% {

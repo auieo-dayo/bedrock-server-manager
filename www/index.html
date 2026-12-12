@@ -397,35 +397,65 @@
 
     <!-- BlockEvents -->
     <div id="blockevents" class="disp" style="display: none;">
+
+      <div class="blockevents-left">
+        <div class="title">Filter</div>
+
+        <div class="typeid filter">
+          <h2>Find</h2>
+          <input type="text">
+          <button class="btn" disabled>PlayerName</button>
+          <button class="btn">BlockID</button>
+        </div>
+
+        <div class="only filter">
+          <h2>OnlyTypes</h2>
+          <button class="btn">Place</button>
+          <button class="btn">Break</button>
+          <button class="btn">Explode</button>
+        </div>
+
+        <div class="ignore filter">
+          <h2>Ignore</h2>
+          <button class="btn">Place</button>
+          <button class="btn">Break</button>
+          <button class="btn">Explode</button>
+        </div>
+
+        <div class="dimension filter">
+          <h2>Dimension</h2>
+          <input type="text" placeholder="Dimension">
+        </div>
+
+        <div class="location filter">
+          <h2>Location</h2>
+          <div class="inputs">
+            <input type="number" placeholder="X">
+            <input type="number" placeholder="Y">
+            <input type="number" placeholder="Z">
+          </div>
+        </div>
+
+      </div>
+      
       
       <div class="blockevents-list">
         <div class="title">Blockevents</div>
-        
-        <div class="filters">
-
-          <div class="only">
-            <h2>TypeOnly</h2>
-            <ul>
-              <li>Place</li>
-              <li>Break</li>
-              <li>Explosion</li>
-            </ul>
-          </div>
-
-          <div class="ignore">
-            <h2>Ignore</h2>
-            <ul>
-              <li>Place</li>
-              <li>Break</li>
-              <li>Explosion</li>
-            </ul>
-          </div>
-
-        </div>
-
         <ul>
           <li>
-            <h1>heeheheheheh</h1>
+            <h1><span data-blockevents-type="Place">Placed</span> minecraft:dirt - auieo1234</h1>
+            <p>1200 10 1020</p>
+            <p>2026/12/12 18:32</p>
+          </li>
+          <li>
+            <h1><span data-blockevents-type="Break">Break</span> minecraft:dirt - auieo1234</h1>
+            <p>1200 10 1020</p>
+            <p>2026/12/12 18:32</p>
+          </li>
+          <li>
+            <h1><span data-blockevents-type="Explode">Explode</span> minecraft:dirt - minecraft:tnt</h1>
+            <p>1200 10 1020</p>
+            <p>2026/12/12 18:32</p>
           </li>
         </ul>        
       </div>

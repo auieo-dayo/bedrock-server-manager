@@ -109,7 +109,7 @@ JSONを送る `POST` リクエストには `Content-Type: application/json` を�
 | --- | --- |
 | `page` | ページ番号（1始まり、300件/ページ） |
 | `only` | イベント種別を1つ指定: `BDS`, `chat`, `server`, `death`, `cmd`, `PlayerJoin`, `PlayerLeave` |
-| `ignore` | 除外するイベント種別を指定します。複数指定可。パラメータ名はこの綴りです。 |
+| `ignore` | 除外するイベント種別を指定します。複数指定可。 |
 | `order` | `ASC` または `DESC`（既定値）。 |
 | `findtype`, `findvalue` | `findtype` は `player`, `id`, `message` のいずれか。`findvalue` を部分一致検索します。 |
 
@@ -200,7 +200,7 @@ BAN一覧を返します。
 | --- | --- |
 | `page` | ページ番号（1始まり、300件/ページ） |
 | `only` | `full`, `locked`, `protected`, `deleted` のいずれかで絞り込み |
-| `ignore` | `full`, `locked`, `deleted` を除外。複数指定可。この綴りのパラメータ名です。 |
+| `ignore` | `full`, `locked`, `deleted` を除外。複数指定可。 |
 | `order` | `ASC` または `DESC`（既定値）。 |
 | `sort` | `time` または `deletedat`。`deletedat` は `only=deleted` のときに適用されます。 |
 | `findtype`, `findvalue` | `findtype` は `reason` または `id`。`findvalue` を部分一致検索します。 |
@@ -221,7 +221,7 @@ BAN一覧を返します。
 | --- | --- |
 | `page` | ページ番号（1始まり、300件/ページ） |
 | `only` | `PlaceBlock`, `BreakBlock`, `ExplodeBlock` のいずれかで絞り込み |
-| `ignore` | 上記イベント種別を除外。複数指定可。この綴りのパラメータ名です。 |
+| `ignore` | 上記イベント種別を除外。複数指定可。 |
 | `order` | `ASC` または `DESC`（既定値）。 |
 | `findtype`, `findvalue` | `findtype` は `typeid`, `id`, `player` のいずれか。`findvalue` を部分一致検索します。 |
 | `dimension` | ディメンションIDとの完全一致 |
@@ -287,7 +287,7 @@ BAN一覧を返します。
 | --- | --- |
 | `page` | ページ番号（1始まり、300件/ページ、既定値1） |
 | `only` | 状態: `Running`, `Ended`, `Failed`, `Interrupted` |
-| `ignore` | 除外する状態を指定します。複数指定可。パラメータ名はこの綴りです。 |
+| `ignore` | 除外する状態を指定します。複数指定可。|
 | `order` | `ASC` または `DESC`（既定値）。 |
 | `sort` | `createat` または `lastupdateat`（既定値 `createat`）。 |
 | `findtype`, `findvalue` | `findtype` は `id` または `type`。`findvalue` を部分一致検索します。 |

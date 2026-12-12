@@ -144,7 +144,7 @@
       <div class="dash-content">
         <div class="title">Jobs</div>
         <ul id="dash-Jobs">
-          <li>Restore - Middle (FullBackuping... ) (12/16 12:40)</li>
+          <li>Restore - Running (FullBackuping... ) (12/16 12:40)</li>
           <li>Backup - Ended (12/16 12:30)</li>
           <li>Backup - Failed (HogeHoge) (12/16 12:20)</li>
         </ul>
@@ -463,8 +463,75 @@
 
 
     </div>
-    <div id="jobs" class="disp" style="display: none;"></div>
-    <div id="user" class="disp" style="display: none;"></div>
+    
+    <!-- Jobs -->
+    <div id="jobs" class="disp" style="display: none;">
+
+      <div class="jobs-left">
+        <div class="title">Filter</div>
+
+        <div class="typeid filter">
+          <h2>Find</h2>
+          <input type="text">
+          <button class="btn" disabled>Type</button>
+          <button class="btn">JobID</button>
+        </div>
+
+        <div class="only filter">
+          <h2>OnlyTypes</h2>
+          <button class="btn">Running</button>
+          <button class="btn">Ended</button>
+          <button class="btn">Failed</button>
+          <button class="btn">Interrupted</button>
+        </div>
+
+        <div class="ignore filter">
+          <h2>Ignore</h2>
+          <button class="btn">Running</button>
+          <button class="btn">Ended</button>
+          <button class="btn">Failed</button>
+          <button class="btn">Interrupted</button>
+        </div>
+
+        <div class="sort filter">
+          <h2>Sort</h2>
+          <button class="btn">Created Time</button>
+          <button class="btn">Updated Time</button>
+        </div>
+      </div>
+      
+      
+      <div class="jobs-list">
+        <div class="title">Jobs</div>
+        <ul>
+          <li>
+            <h1><span data-jobs-type="Backup">Backup</span> <span data-jobs-state="Running">Running</span> FullBackuping..</h1>
+            <p>UpdateAt:2026/12/12 18:55:29</p>
+            <p>CreateAt:2026/12/12 18:50:29</p>
+          </li>
+
+
+          <li>
+            <h1><span data-jobs-type="Restore">Restore</span> <span data-jobs-state="Failed">Failed</span> Hogeeeeee</h1>
+            <p>UpdateAt:2026/12/12 18:55:29</p>
+            <p>CreateAt:2026/12/12 18:50:29</p>
+          </li>
+        </ul>        
+      </div>
+
+
+
+    </div>
+
+    <!-- User -->
+    <div id="user" class="disp" style="display: none;">
+
+      <div class="user-list">
+        <div class="title">UserList</div>
+      </div>
+
+
+    </div>
     <div id="debug" class="disp" style="display: none;"></div>
     <div id="settings" class="disp" style="display: none;"></div>
 

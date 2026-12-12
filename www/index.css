@@ -594,6 +594,107 @@ main {
     background: linear-gradient(transparent 70%, #ffdc69 80%);
 }
 
+/* Job Tab */
+#jobs {
+    width: 90%;
+    height: 90%;
+}
+
+
+#jobs .jobs-left {
+    width: 40%;
+    height: 100%; 
+    border-radius: 4px;
+    box-shadow: 4px 4px 8px 0px rgba(0, 0, 0, 0.27);
+    border: 2px solid #000;
+    padding-bottom: 16px;
+    box-sizing: border-box;
+}
+#jobs .jobs-left .title {
+    padding: 6px 10px;
+    font-weight: bold;
+}
+#jobs .jobs-left .filter {
+    width: 100%;
+    text-align: center;
+    margin-bottom: 10%;
+}
+#jobs .jobs-left .filter:last-child {
+    margin-bottom: 0;
+}
+#jobs .jobs-left .filter h2 {
+    text-align: center;
+    margin: 0 0 8px 0;
+    padding-top: 8px;
+    border-top: 2px solid #000;
+    border-radius: 4px;
+}
+#jobs .jobs-left .typeid h2 {
+    border-top: 0;
+    padding-top: 4px;
+}
+#jobs .jobs-left .typeid input,#jobs .jobs-left .dimension input {
+    display: block;
+    width: 90%;
+    margin: 0 auto 8px auto;
+    box-sizing: border-box;
+    border: 1px solid #000;
+    padding: 4px 6px;
+    border-radius: 4px;
+}
+#jobs .jobs-left .location .inputs {
+    display: flex;
+}
+#jobs .jobs-left .location .inputs input {
+    display: block;
+    width: 30%;
+    margin: 0 auto 8px auto;
+    box-sizing: border-box;
+    border: 1px solid #000;
+    padding: 4px 6px;
+    border-radius: 4px;
+}
+
+#jobs .jobs-list {
+    width: 50%;
+    height: 100%;
+    border: 2px solid #000;
+    border-radius: 4px;
+}
+#jobs .jobs-list ul {
+    list-style-type: none;
+    padding: 0;
+}
+#jobs .jobs-list ul li {
+    border-bottom: 2px solid #000;
+    width: 100%;
+    padding-bottom: 2px;
+    /* animation: BlockEventsPop 0.5s ease-in forwards; */
+}
+#jobs .jobs-list ul li p,#jobs .jobs-list ul li h1 {
+    width: max-content;
+    margin: auto;
+    padding-bottom: 5px;
+}
+#jobs .jobs-list ul li h1 span {
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-right: 10px;
+}
+/* JOB Type */
+#jobs .jobs-list ul li h1 span[data-jobs-type='Backup'] {background: linear-gradient(transparent 70%, #69aaff 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-type='Restore'] {background: linear-gradient(transparent 70%, #ffdc69 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-type='ExportBackup'] {background: linear-gradient(transparent 70%, #94ff69 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-type='GetPlayerInfo'] {background: linear-gradient(transparent 70%, #8069ff 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-type='Update'] {background: linear-gradient(transparent 70%, #69faff 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-type='Restart'] {background: linear-gradient(transparent 70%, #ff69f3 80%);}
+/* JOB State */
+#jobs .jobs-list ul li h1 span[data-jobs-state="Running"] {background: linear-gradient(transparent 70%, #53cf9c 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-state="Failed"] {background: linear-gradient(transparent 70%, #ff6969 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-state="Ended"] {background: linear-gradient(transparent 70%, #adff69 80%);}
+#jobs .jobs-list ul li h1 span[data-jobs-state="Interrupted"] {background: linear-gradient(transparent 70%, #fffd69 80%);}
+
+
 
 
 /* Anim */

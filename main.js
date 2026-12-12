@@ -606,7 +606,7 @@ apisRouter.get("/loggedindevices",(req,res,next)=>{
 
 // ログ
 // ?only=BDS|chat|server|death|cmd|PlayerJoin|PlayerLeave
-// ?ignone=BDS&ignone=chat
+// ?ignore=BDS&ignore=chat
 // ?order=ASC|DSEC
 // ?findtype=reason|id&findvalue=hogehoge
 // ?page=1
@@ -630,21 +630,21 @@ apisRouter.get('/logs',permissionManager.require("VIEW_LOGS"),(req,res,next)=>{
       }
     }
 
-    // ignone
-    let ignone = req.query.ignone
-    const isIgnoneAllowed = (v)=>Object.keys(Logger.Types.events).includes(v)
-    if (ignone) {
+    // ignore
+    let ignore = req.query.ignore
+    const isIgnoreAllowed = (v)=>Object.keys(Logger.Types.events).includes(v)
+    if (ignore) {
       // 一個だけなら
-      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
+      if (typeof ignore === "string" && isIgnoreAllowed(ignore)) {
         conditions.push(`type != ?`)
-        params.push(Logger.Types.events[ignone])
+        params.push(Logger.Types.events[ignore])
       }
       // 複数あるなら
-      if (Array.isArray(ignone)) {
-        for (const ign of ignone) {
-          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
+      if (Array.isArray(ignore)) {
+        for (const ign of ignore) {
+          if (typeof ign !== "string" || !isIgnoreAllowed(ign)) continue;
           conditions.push(`type != ?`)
-          params.push(Logger.Types.events[ignone])
+          params.push(Logger.Types.events[ignore])
         }
       } 
     }
@@ -841,7 +841,7 @@ backupRouter.post('/restore',permissionManager.require("RESTORE_BACKUP"),(req,re
 
 // List
 // ?only=full|locked|deleted
-// ?ignone=full&ignone=locked&ignone=deleted&ignone=protected
+// ?ignore=full&ignore=locked&ignore=deleted&ignore=protected
 // ?order=ASC|DSEC
 // ?sort=time|daleteat
 // ?findtype=reason|id&findvalue=hogehoge
@@ -879,20 +879,20 @@ backupRouter.get('/list',permissionManager.require("VIEW_BACKUPS"),async(req,res
       }
     }
     
-    // ignone
-    let ignone = req.query.ignone
-    const isIgnoneAllowed = (v)=>["full","locked","deleted"].includes(v);
-    const ignoneIdToDBId = (v)=>({full:"isfull",locked:"islocked",deleted:"isdeleted"}[v])
-    if (ignone) {
+    // ignore
+    let ignore = req.query.ignore
+    const isIgnoreAllowed = (v)=>["full","locked","deleted"].includes(v);
+    const ignoreIdToDBId = (v)=>({full:"isfull",locked:"islocked",deleted:"isdeleted"}[v])
+    if (ignore) {
       // 一個だけなら
-      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
-        conditions.push(`${ignoneIdToDBId(ignone)}!=1`)
+      if (typeof ignore === "string" && isIgnoreAllowed(ignore)) {
+        conditions.push(`${ignoreIdToDBId(ignore)}!=1`)
       }
       // 複数あるなら
-      if (Array.isArray(ignone)) {
-        for (const ign of ignone) {
-          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
-          conditions.push(`${ignoneIdToDBId(ign)}!=1`)
+      if (Array.isArray(ignore)) {
+        for (const ign of ignore) {
+          if (typeof ign !== "string" || !isIgnoreAllowed(ign)) continue;
+          conditions.push(`${ignoreIdToDBId(ign)}!=1`)
         }
       } 
     }
@@ -989,7 +989,7 @@ apisRouter.use("/backup",backupRouter)
 
 // ブロックイベント
 // ?only=PlaceBlock|BreakBlock|ExplodeBlock
-// ?ignone=PlaceBlock&ignone=BreakBlock&ignone=ExplodeBlock
+// ?ignore=PlaceBlock&ignore=BreakBlock&ignore=ExplodeBlock
 // ?order=ASC|DSEC
 // ?findtype=typeid|id|player|dimension&findvalue=hogehoge
 // ?x=0&y=0&z=0
@@ -1014,22 +1014,22 @@ apisRouter.get('/blockevents',permissionManager.require("VIEW_BLOCKEVENTS"),(req
       }
     }
 
-    // ignone
-    let ignone = req.query.ignone
-    const isIgnoneAllowed = (v)=>Object.keys(Logger.Types.blockevents.actiontype).includes(v)
-    const ignoneIdToDBId = (v)=>(Logger.Types.blockevents.actiontype[v])
-    if (ignone) {
+    // ignore
+    let ignore = req.query.ignore
+    const isIgnoreAllowed = (v)=>Object.keys(Logger.Types.blockevents.actiontype).includes(v)
+    const ignoreIdToDBId = (v)=>(Logger.Types.blockevents.actiontype[v])
+    if (ignore) {
       // 一個だけなら
-      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
+      if (typeof ignore === "string" && isIgnoreAllowed(ignore)) {
         conditions.push(`actiontype != ?`)
-        params.push(ignoneIdToDBId(ignone))
+        params.push(ignoreIdToDBId(ignore))
       }
       // 複数あるなら
-      if (Array.isArray(ignone)) {
-        for (const ign of ignone) {
-          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
+      if (Array.isArray(ignore)) {
+        for (const ign of ignore) {
+          if (typeof ign !== "string" || !isIgnoreAllowed(ign)) continue;
           conditions.push(`actiontype != ?`)
-          params.push(ignoneIdToDBId(ign))
+          params.push(ignoreIdToDBId(ign))
         }
       } 
     }
@@ -1314,21 +1314,21 @@ app.get("/api/jobs/list",permissionManager.require("VIEW_JOBS"),(req,res,next)=>
       }
     }  
     
-    // ignone
-    let ignone = req.query.ignone
-    const isIgnoneAllowed = (v)=>Object.keys(Logger.Types.jobs.state).includes(v)
-    if (ignone) {
+    // ignore
+    let ignore = req.query.ignore
+    const isIgnoreAllowed = (v)=>Object.keys(Logger.Types.jobs.state).includes(v)
+    if (ignore) {
       // 一個だけなら
-      if (typeof ignone === "string" && isIgnoneAllowed(ignone)) {
+      if (typeof ignore === "string" && isIgnoreAllowed(ignore)) {
         conditions.push(`state != ?`)
-        params.push(Logger.Types.jobs.state[ignone])
+        params.push(Logger.Types.jobs.state[ignore])
       }
       // 複数あるなら
-      if (Array.isArray(ignone)) {
-        for (const ign of ignone) {
-          if (typeof ign !== "string" || !isIgnoneAllowed(ign)) continue;
+      if (Array.isArray(ignore)) {
+        for (const ign of ignore) {
+          if (typeof ign !== "string" || !isIgnoreAllowed(ign)) continue;
           conditions.push(`state != ?`)
-          params.push(Logger.Types.jobs.state[ignone])
+          params.push(Logger.Types.jobs.state[ignore])
         }
       } 
     }
